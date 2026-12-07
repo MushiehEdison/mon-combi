@@ -1,0 +1,14 @@
+import { Link, router, type Href } from 'expo-router';
+import { useState } from 'react';
+import { ScrollView, StyleSheet } from 'react-native';
+import { AppText, Button, Screen, TextField } from '@/components/base';
+import { ScreenHeader } from '@/components/ScreenHeader';
+import { useTheme } from '@/theme/provider';
+import { useActiveRole } from '@/features/auth/active-role';
+import { usePendingAuth } from '@/features/auth/pending-auth';
+import { supabase } from '@/services/supabase';
+import { normalizeCameroonPhone } from '@/utils/phone';
+import { spacing } from '@/theme/tokens';
+import { useTranslation } from 'react-i18next';
+export default function LoginScreen(){const{t}=useTranslation();const{colors}=useTheme();const role=useActiveRole(s=>s.activeRole);const setPending=usePendingAuth(s=>s.set);const[phone,setPhone]=useState('');const[busy,setBusy]=useState(false);const[error,setError]=useState('');const submit=async()=>{setError('');const normalized=normalizeCameroonPhone(phone);if(!normalized){setError(t('auth.errors.phone'));return;}if(!supabase){setError(t('auth.configError'));return;}setBusy(true);try{const{error:e}=await supabase.auth.signInWithOtp({phone:normalized,options:{shouldCreateUser:false}});if(e)throw e;setPending({phone:normalized,flow:'login',role:role??'passenger'});router.push('/auth/code' as Href);}catch{setError(t('auth.errors.connection'));}finally{setBusy(false);}};return <Screen style={styles.screen}><ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"><ScreenHeader title={t('auth.login.title')}/><AppText>{t('auth.login.body')}</AppText>{!supabase?<AppText accessibilityRole="alert" style={{color:colors.error}}>{t('auth.configError')}</AppText>:null}<TextField label={t('auth.signup.phone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder={t('auth.login.phonePlaceholder')} autoComplete="tel"/>{error?<AppText style={{color:colors.error}} accessibilityRole="alert">{error}</AppText>:null}<Button loading={busy} onPress={()=>void submit()}>{t('auth.login.submit')}</Button><Link href={'/auth/signup' as Href} asChild><AppText accessibilityRole="link" style={{textAlign:'center'}}>{t('auth.login.signupLink')}</AppText></Link></ScrollView></Screen>};
+const styles=StyleSheet.create({screen:{paddingHorizontal:spacing.x5,paddingTop:spacing.x5},content:{gap:spacing.x4,width:'100%',maxWidth:440,alignSelf:'center',paddingBottom:spacing.x8}});

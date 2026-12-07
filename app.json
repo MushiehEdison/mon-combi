@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "mon-combi",
+    "name": "Mon Combi",
     "slug": "mon-combi",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -8,9 +8,13 @@
     "scheme": "moncombi",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "bundleIdentifier": "com.moncombi.app",
+      "buildNumber": "1",
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "package": "com.moncombi.app",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -20,7 +24,7 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "output": "server",
+      "output": "static",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
@@ -32,7 +36,39 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
-      ]
+      ],
+      "@maplibre/maplibre-react-native",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Votre position est partagée avec les passagers uniquement pendant un trajet actif.",
+          "locationAlwaysAndWhenInUsePermission": "Votre position reste partagée avec les passagers uniquement pendant un trajet actif, même lorsque l’application est en arrière-plan.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "defaultChannel": "default"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Autoriser Mon Combi à sélectionner vos photos pour le véhicule et la vérification du profil.",
+          "cameraPermission": "Autoriser Mon Combi à photographier les documents nécessaires à la vérification.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Autoriser Mon Combi à scanner le code d’embarquement du passager.",
+          "recordAudioAndroid": false
+        }
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

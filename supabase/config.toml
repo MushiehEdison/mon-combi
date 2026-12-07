@@ -1,0 +1,59 @@
+project_id = "mon-combi"
+
+[api]
+enabled = true
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[realtime]
+enabled = true
+
+[storage]
+enabled = true
+file_size_limit = "50MiB"
+
+[auth]
+enabled = true
+site_url = "http://localhost:8081"
+additional_redirect_urls = ["http://localhost:8081"]
+jwt_expiry = 3600
+enable_signup = true
+
+# Local-only phone auth setup for development. These placeholders are never used by the app.
+[auth.sms]
+enable_signup = true
+max_frequency = "60s"
+
+[auth.sms.twilio]
+enabled = true
+account_sid = "local-placeholder"
+message_service_sid = "local-placeholder"
+auth_token = "local-placeholder"
+
+[auth.sms.test_otp]
+237600000000 = "123456"
+
+[functions.route]
+verify_jwt = true
+
+[functions.cancel-unfilled-trips]
+verify_jwt = false
+
+[functions.push-notification]
+verify_jwt = false
+
+[functions.payment-session]
+verify_jwt = true
+
+[functions.payment_webhook]
+verify_jwt = false
