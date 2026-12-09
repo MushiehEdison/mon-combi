@@ -73,9 +73,22 @@ jobs:
           ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/android/app/release.keystore
         run: |
           set -eu
-          test -n "$ANDROID_KEYSTORE_BASE64"
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 secret is missing" >&2
+            exit 1
+          fi
           umask 077
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          if [ ! -s "$ANDROID_KEYSTORE_PATH" ]; then
+            echo "::error::Decoded Android release keystore is missing or empty." >&2
+            exit 1
+          fi
+          {
+            printf 'ANDROID_KEYSTORE_PATH=%s\n' "$ANDROID_KEYSTORE_PATH"
+            printf 'ANDROID_KEYSTORE_PASSWORD=%s\n' "$ANDROID_KEYSTORE_PASSWORD"
+            printf 'ANDROID_KEY_ALIAS=%s\n' "$ANDROID_KEY_ALIAS"
+            printf 'ANDROID_KEY_PASSWORD=%s\n' "$ANDROID_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
           node scripts/configure-android-signing.cjs
       - name: Build signed release APK
         run: |
@@ -84,9 +97,6 @@ jobs:
       - name: Verify APK signature, package and runtime version
         env:
           APP_VERSION: ${{ steps.version.outputs.version }}
-          ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/android/app/release.keystore
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           set -eu
           apk=android/app/build/outputs/apk/release/app-release.apk

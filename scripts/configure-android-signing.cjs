@@ -33,10 +33,10 @@ const releaseSigning = `    signingConfigs {
             keyPassword 'android'
         }
         release {
-            storeFile file(System.getenv('ANDROID_KEYSTORE_PATH'))
-            storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
-            keyAlias System.getenv('ANDROID_KEY_ALIAS')
-            keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            storeFile file(providers.environmentVariable('ANDROID_KEYSTORE_PATH').get())
+            storePassword providers.environmentVariable('ANDROID_KEYSTORE_PASSWORD').get()
+            keyAlias providers.environmentVariable('ANDROID_KEY_ALIAS').get()
+            keyPassword providers.environmentVariable('ANDROID_KEY_PASSWORD').get()
         }
     }`;
 let updated = source.replace(debugSigning, releaseSigning);
