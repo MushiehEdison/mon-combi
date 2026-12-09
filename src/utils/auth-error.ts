@@ -90,7 +90,10 @@ export function getAuthErrorKey(error: unknown): AuthErrorKey {
   }
   if (
     normalizedCode === 'user_already_exists' ||
-    /user already exists|phone number already (?:registered|in use)/i.test(normalizedMessage)
+    normalizedCode === 'user_already_registered' ||
+    normalizedCode === 'phone_exists' ||
+    normalizedCode === 'phone_already_exists' ||
+    /user already (?:exists|registered)|(?:phone|number).{0,30}already (?:registered|exists|in use)|already registered.{0,30}(?:phone|number)/i.test(normalizedMessage)
   ) {
     return 'userAlreadyExists';
   }

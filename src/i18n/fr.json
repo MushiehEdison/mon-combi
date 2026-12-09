@@ -187,6 +187,8 @@
       "agree": "J’accepte les",
       "and": "et la",
       "submit": "Créer mon compte",
+      "loginLink": "Se connecter",
+      "retryDriverActivation": "Réessayer l’activation conducteur",
       "validation": "Vérifiez votre nom, votre numéro et votre consentement.",
       "emailError": "Saisissez une adresse e-mail valide.",
       "phonePlaceholder": "6 12 34 56 78"
@@ -214,7 +216,8 @@
       "invalidCredentials": "Numéro de téléphone ou mot de passe incorrect.",
       "userAlreadyExists": "Un compte existe déjà avec ce numéro de téléphone.",
       "weakPassword": "Le mot de passe doit contenir au moins 6 caractères.",
-      "accountActivationFailed": "Le compte n’a pas pu être activé. Réessayez plus tard ou contactez le support.",
+      "accountActivationFailed": "Le compte n’a pas pu être activé. Réessayez plus tard, contactez le support ou tentez de vous connecter avec ce numéro ; le compte a peut-être déjà été créé.",
+      "driverProfileActivationFailed": "Votre compte a été créé, mais le profil conducteur n’a pas pu être activé. Réessayez depuis Réglages en choisissant « Passer au compte conducteur ».",
       "passwordRequired": "Saisissez votre mot de passe.",
       "generic": "Une erreur est survenue. Réessayez.",
       "driver": "Impossible d’activer le compte conducteur. Réessayez.",

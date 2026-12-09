@@ -1,5 +1,5 @@
 import { Link, router, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Eye, EyeOff } from 'lucide-react-native';
 import { AppText, Button, Card, Screen, TextField } from '@/components/base';
@@ -24,9 +24,44 @@ export default function SignupScreen() {
   const [password,setPassword]=useState(''); const [confirmPassword,setConfirmPassword]=useState('');
   const [showPassword,setShowPassword]=useState(false); const [showConfirmPassword,setShowConfirmPassword]=useState(false);
   const [consent,setConsent]=useState(false); const [busy,setBusy]=useState(false); const [error,setError]=useState('');
+  const [showLoginLink,setShowLoginLink]=useState(false); const [driverActivationPending,setDriverActivationPending]=useState(false);
+  const submitting=useRef(false);
   useUpdateReloadBlocker('signup-form', busy || Boolean(name || phone || email || password || confirmPassword || consent));
-  const submit=async()=>{
+  const activateDriver=async()=>{
+    if(!supabase){setError(t('auth.configError'));return false;}
+    try {
+      const {error:driverError}=await supabase.rpc('become_driver');
+      if(driverError) throw driverError;
+      setDriverActivationPending(false);
+      return true;
+    } catch (activationError) {
+      if(__DEV__) console.warn('[auth] become_driver failed', {message:activationError instanceof Error?activationError.message:String(activationError),code:typeof activationError==='object'&&activationError!==null&&'code' in activationError?activationError.code:undefined});
+      setDriverActivationPending(true);
+      setError(t('auth.errors.driverProfileActivationFailed'));
+      return false;
+    }
+  };
+  const retryDriverActivation=async()=>{
+    if(submitting.current||!driverActivationPending)return;
+    submitting.current=true;
+    setBusy(true);
     setError('');
+    try {
+      if(!await activateDriver())return;
+      setRole('driver');
+      await refreshProfile();
+      router.replace('/driver');
+    } catch (activationError) {
+      setError(t(`auth.errors.${getAuthErrorKey(activationError)}`));
+    } finally {
+      submitting.current=false;
+      setBusy(false);
+    }
+  };
+  const submit=async()=>{
+    if(submitting.current||driverActivationPending)return;
+    setError('');
+    setShowLoginLink(false);
     const normalized=normalizeCameroonPhone(phone);
     const cleanEmail=email.trim()||undefined;
     if(!name.trim()||!normalized||!consent||!role){setError(t('auth.signup.validation'));return;}
@@ -34,6 +69,7 @@ export default function SignupScreen() {
     if(password!==confirmPassword){setError(t('auth.password.mismatch'));return;}
     if(cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)){setError(t('auth.signup.emailError'));return;}
     if(!supabase){setError(t('auth.configError'));return;}
+    submitting.current=true;
     setBusy(true);
     try {
       const {data,error:signupError}=await supabase.auth.signUp({
@@ -51,15 +87,18 @@ export default function SignupScreen() {
         return;
       }
       if(role==='driver'){
-        const {error:driverError}=await supabase.rpc('become_driver');
-        if(driverError){setError(t('auth.errors.driver'));return;}
+        setRole(role);
+        if(!await activateDriver())return;
       }
       setRole(role);
       await refreshProfile();
       router.replace(role==='driver'?'/driver':'/passenger');
-    } catch (error) {
-      setError(t(`auth.errors.${getAuthErrorKey(error)}`));
+    } catch (authError) {
+      const errorKey=getAuthErrorKey(authError);
+      setShowLoginLink(errorKey==='userAlreadyExists');
+      setError(t(`auth.errors.${errorKey}`));
     } finally {
+      submitting.current=false;
       setBusy(false);
     }
   };
@@ -78,7 +117,9 @@ export default function SignupScreen() {
         rightAccessory={<Pressable accessibilityRole="button" accessibilityLabel={t(showConfirmPassword?'auth.password.hide':'auth.password.show')} onPress={()=>setShowConfirmPassword(!showConfirmPassword)} hitSlop={8} style={styles.passwordIconButton}>{showConfirmPassword?<EyeOff size={20} color={colors.textMuted}/>:<Eye size={20} color={colors.textMuted}/>}</Pressable>} />
     </View></Card>
     <View style={styles.consentRow}><Pressable hitSlop={10} accessibilityRole="checkbox" accessibilityState={{checked:consent}} accessibilityLabel={t('auth.signup.consentLabel')} onPress={()=>setConsent(!consent)} style={[styles.checkbox,{borderColor:consent?colors.orange:colors.chip,backgroundColor:consent?colors.orange:colors.surface}]}>{consent?<AppText style={{color:colors.onOrange,lineHeight:18}}>✓</AppText>:null}</Pressable><AppText style={styles.consent}>{t('auth.signup.agree')} <Link href={'/legal/conditions' as Href} style={{color:colors.blue}}>{t('legal.terms.title')}</Link> {t('auth.signup.and')} <Link href={'/legal/confidentialite' as Href} style={{color:colors.blue}}>{t('legal.privacy.title')}</Link>.</AppText></View>
-    {error?<AppText style={{color:colors.error}} accessibilityRole="alert">{error}</AppText>:null}<Button loading={busy} onPress={()=>void submit()} accessibilityLabel={t('auth.signup.submit')}>{t('auth.signup.submit')}</Button>
+    {error?<View style={styles.formError}><AppText style={{color:colors.error}} accessibilityRole="alert">{error}</AppText>{showLoginLink?<Link href="/auth/login" asChild><Pressable accessibilityRole="link" style={styles.loginLink}><AppText variant="label" style={{color:colors.orangeText}}>{t('auth.signup.loginLink')}</AppText></Pressable></Link>:null}</View>:null}
+    {driverActivationPending?<Button variant="secondary" onPress={()=>void retryDriverActivation()} loading={busy} disabled={busy}>{t('auth.signup.retryDriverActivation')}</Button>:null}
+    <Button loading={busy} disabled={busy||driverActivationPending} onPress={()=>void submit()} accessibilityLabel={t('auth.signup.submit')}>{t('auth.signup.submit')}</Button>
   <Pressable accessibilityRole="link" onPress={()=>router.push('/auth/login' as Href)} style={styles.existing}><AppText variant="label" style={{color:colors.orangeText}}>{t('auth.login.existing')}</AppText></Pressable></View></ScrollView></Screen>;
 }
-const styles=StyleSheet.create({screen:{paddingHorizontal:spacing.x4,paddingTop:spacing.x3},scroll:{paddingBottom:spacing.x8},content:{gap:spacing.x4,width:'100%',maxWidth:440,alignSelf:'center',paddingTop:spacing.x5},existing:{minHeight:48,alignItems:'center',justifyContent:'center'},consentRow:{flexDirection:'row',alignItems:'center',gap:spacing.x3},checkbox:{width:28,height:28,minHeight:28,borderWidth:2,borderRadius:9,alignItems:'center',justifyContent:'center'},consent:{flex:1},passwordGroup:{gap:spacing.x1},passwordIconButton:{width:44,height:44,alignItems:'center',justifyContent:'center'}});
+const styles=StyleSheet.create({screen:{paddingHorizontal:spacing.x4,paddingTop:spacing.x3},scroll:{paddingBottom:spacing.x8},content:{gap:spacing.x4,width:'100%',maxWidth:440,alignSelf:'center',paddingTop:spacing.x5},existing:{minHeight:48,alignItems:'center',justifyContent:'center'},consentRow:{flexDirection:'row',alignItems:'center',gap:spacing.x3},checkbox:{width:28,height:28,minHeight:28,borderWidth:2,borderRadius:9,alignItems:'center',justifyContent:'center'},consent:{flex:1},passwordGroup:{gap:spacing.x1},passwordIconButton:{width:44,height:44,alignItems:'center',justifyContent:'center'},formError:{gap:spacing.x2},loginLink:{minHeight:44,justifyContent:'center'}});

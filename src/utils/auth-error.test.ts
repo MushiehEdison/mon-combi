@@ -13,6 +13,8 @@ describe('getAuthErrorKey', () => {
     [{ status: 400, error_code: 'phone_not_confirmed', message: 'Phone not confirmed' }, 'phoneNotConfirmed'],
     [{ status: 400, error_code: 'invalid_credentials', message: 'Invalid login credentials' }, 'invalidCredentials'],
     [{ status: 400, error_code: 'user_already_exists', message: 'User already exists' }, 'userAlreadyExists'],
+    [{ status: 400, message: 'User already registered' }, 'userAlreadyExists'],
+    [{ status: 400, error_code: 'phone_already_exists', message: 'Phone already exists' }, 'userAlreadyExists'],
     [{ status: 422, error_code: 'weak_password', message: 'Password must be at least 6 characters' }, 'weakPassword'],
     [new Error('Network request failed'), 'generic'],
     [{ status: 401, message: 'Invalid API key' }, 'invalidApiKey'],
