@@ -26,6 +26,15 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
+      - name: Verify Expo authentication
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::EXPO_TOKEN secret is missing"
+            exit 1
+          fi
+          npx eas-cli whoami
       - uses: actions/checkout@v4.2.2
         with:
           fetch-depth: 0
