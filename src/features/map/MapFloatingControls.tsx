@@ -1,10 +1,10 @@
-import { Filter, LocateFixed, Minus, Plus, Search } from 'lucide-react-native';
+import { Compass, Crosshair, Minus, Plus, Search, SlidersHorizontal } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/base';
+import { ICON_STROKE, SquareButton } from '@/components/ui-kit';
 import { useTheme } from '@/theme/provider';
-import { spacing } from '@/theme/tokens';
+import { elevation, radius, spacing } from '@/theme/tokens';
 import { LocationState } from './location';
 
 type Props = {
@@ -14,31 +14,34 @@ type Props = {
   onZoomIn: () => void;
   onZoomOut: () => void;
   onLocate: () => void;
+  onCompass: () => void;
 };
 
-export function MapFloatingControls({ topInset, locationState, onSearch, onZoomIn, onZoomOut, onLocate }: Props) {
+/** Floating white rounded-square controls over the map. */
+export function MapFloatingControls({ topInset, locationState, onSearch, onZoomIn, onZoomOut, onLocate, onCompass }: Props) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const locationMessage = locationState === 'denied' ? t('common.map.locationDenied') : locationState === 'unavailable' ? t('common.map.locationUnavailable') : null;
   return <View pointerEvents="box-none" style={styles.layer}>
-    <Pressable accessibilityRole="button" accessibilityLabel={t('common.map.searchAccessibility')} onPress={onSearch} style={[styles.searchPill, { top: topInset + spacing.x3, backgroundColor: colors.surface, shadowColor: colors.text }]}>
-      <View style={[styles.searchCircle, { backgroundColor: colors.blue }]}><Search size={19} color={colors.white} /></View>
-      <AppText style={[styles.searchText, { color: colors.textMuted }]}>{t('common.map.searchPlaceholder')}</AppText>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('common.map.filter')} onPress={() => undefined} style={styles.searchFilter}><Filter size={19} color={colors.textMuted} /></Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel={t('common.map.searchAccessibility')} onPress={onSearch} style={[styles.search, elevation.md, { top: topInset + spacing.x3, backgroundColor: colors.surface, shadowColor: colors.shadow }]}>
+      <Search size={20} strokeWidth={ICON_STROKE} color={colors.text} />
+      <AppText style={[styles.searchText, { color: colors.textMuted }]} numberOfLines={1}>{t('common.map.searchPlaceholder')}</AppText>
+      <View style={[styles.filter, { backgroundColor: colors.surfaceMuted }]}><SlidersHorizontal size={18} strokeWidth={ICON_STROKE} color={colors.text} /></View>
     </Pressable>
-    {locationMessage ? <View accessibilityLiveRegion="polite" style={[styles.locationMessage, { top: topInset + 80, backgroundColor: colors.surface, shadowColor: colors.text }]}><AppText variant="caption" style={{ color: colors.textMuted }}>{locationMessage}</AppText></View> : null}
-    <View style={[styles.controls, { top: topInset + 88 }]}>
-      <MapButton label={t('common.map.zoomIn')} icon={<Plus size={20} color={colors.text} />} onPress={onZoomIn} />
-      <MapButton label={t('common.map.zoomOut')} icon={<Minus size={20} color={colors.text} />} onPress={onZoomOut} />
-      <MapButton label={t('common.map.locateMe')} icon={<LocateFixed size={19} color={colors.blue} />} onPress={onLocate} />
-      <MapButton label={t('common.map.filter')} icon={<Filter size={18} color={colors.textMuted} />} onPress={() => undefined} />
+    {locationMessage ? <View accessibilityLiveRegion="polite" style={[styles.message, elevation.sm, { top: topInset + 80, backgroundColor: colors.surface, shadowColor: colors.shadow }]}><AppText variant="caption" style={{ color: colors.textMuted }}>{locationMessage}</AppText></View> : null}
+    <View style={[styles.controls, { top: topInset + 84 }]}>
+      <SquareButton Icon={Plus} label={t('common.map.zoomIn')} onPress={onZoomIn} floating />
+      <SquareButton Icon={Minus} label={t('common.map.zoomOut')} onPress={onZoomOut} floating />
+      <SquareButton Icon={Compass} label={t('common.map.resetNorth')} onPress={onCompass} floating />
+      <SquareButton Icon={Crosshair} label={t('common.map.locateMe')} onPress={onLocate} floating />
     </View>
   </View>;
 }
 
-function MapButton({ label, icon, onPress }: { label: string; icon: ReactNode; onPress: () => void }) {
-  const { colors } = useTheme();
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={[styles.control, { backgroundColor: colors.surface, shadowColor: colors.text }]}>{icon}</Pressable>;
-}
-
-const styles = StyleSheet.create({ layer: { ...StyleSheet.absoluteFill }, searchPill: { position: 'absolute', left: spacing.x4, right: 76, height: 58, borderRadius: 32, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, gap: spacing.x3, elevation: 7, shadowOpacity: 0.13, shadowRadius: 16, shadowOffset: { width: 0, height: 5 } }, searchCircle: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' }, searchText: { flex: 1 }, searchFilter: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }, controls: { position: 'absolute', right: spacing.x4, gap: spacing.x3 }, control: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', elevation: 6, shadowOpacity: 0.13, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } }, locationMessage: { position: 'absolute', left: spacing.x4, right: 76, borderRadius: 14, paddingHorizontal: spacing.x3, paddingVertical: spacing.x2, elevation: 4, shadowOpacity: 0.1, shadowRadius: 10 } });
+const styles = StyleSheet.create({
+  layer: { ...StyleSheet.absoluteFill },
+  search: { position: 'absolute', left: spacing.x4, right: 76, height: 56, borderRadius: radius.card - 8, flexDirection: 'row', alignItems: 'center', paddingLeft: spacing.x4, paddingRight: 6, gap: spacing.x3 },
+  searchText: { flex: 1 }, filter: { width: 44, height: 44, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' },
+  controls: { position: 'absolute', right: spacing.x4, gap: spacing.x3 },
+  message: { position: 'absolute', left: spacing.x4, right: 76, borderRadius: radius.inner, paddingHorizontal: spacing.x4, paddingVertical: spacing.x3 },
+});

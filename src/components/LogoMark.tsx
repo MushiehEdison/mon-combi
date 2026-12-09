@@ -1,19 +1,17 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/base';
 import { useTheme } from '@/theme/provider';
-import { spacing } from '@/theme/tokens';
+import { radius, spacing } from '@/theme/tokens';
 
-/** Swap this component's wordmark for the final brand asset when it is available. */
-export function LogoMark() {
+/** The real Mon Combi logo (wordmark + car). On the dark theme it sits on a white rounded plate so the navy "MON" stays readable. */
+export function LogoMark({ width = 260 }: { width?: number }) {
   const { t } = useTranslation();
-  const { colors } = useTheme();
+  const { colors, resolved } = useTheme();
+  const image = <Image accessibilityRole="image" accessibilityLabel="Mon Combi" source={require('../assets/images/logo.png')} resizeMode="contain" style={{ width, aspectRatio: 530 / 252 }} />;
   return <View style={styles.wrap}>
-    <LinearGradient colors={[`${colors.blue}28`, `${colors.orange}28`, `${colors.blue}18`]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.glow} />
-    <AppText variant="display" style={styles.wordmark}><AppText variant="display">{t('common.brandPrefix')}</AppText><AppText variant="display" style={{ color: colors.orange }}>{t('common.brandSuffix')}</AppText></AppText>
+    {resolved === 'sombre' ? <View style={[styles.plate, { backgroundColor: colors.white }]}>{image}</View> : image}
     <AppText variant="body" style={{ color: colors.textMuted }}>{t('common.brandMobility')}</AppText>
   </View>;
 }
-
-const styles = StyleSheet.create({ wrap: { alignItems: 'center', gap: spacing.x2 }, glow: { position: 'absolute', width: 250, height: 90, top: -20, borderRadius: 90, opacity: 0.85 }, wordmark: { letterSpacing: -0.5 } });
+const styles = StyleSheet.create({ wrap: { alignItems: 'center', gap: spacing.x3 }, plate: { borderRadius: radius.card, padding: spacing.x4 } });

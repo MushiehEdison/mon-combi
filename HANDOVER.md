@@ -32,3 +32,13 @@ Le client doit posséder les comptes, projets, moyens de paiement et moyens de r
 3. Vérifier les notifications, SMS, itinéraires, migrations et builds sur un environnement de test appartenant au client.
 4. Révoquer les anciens membres et credentials temporaires; confirmer la sauvegarde des clés de signature et la procédure de récupération.
 5. Faire approuver par le client la politique de confidentialité, les conditions, les seuils de throttling et le processus manuel de suppression de compte.
+
+## Retirer le mode test
+
+Avant le lancement, supprimer le bypass de développement et ses call sites marqués `DEV-BYPASS: remove before launch`. Le module central et son garde-fou sont dans `src/dev/auth-bypass.tsx`, `src/dev/auth-bypass-guard.ts` et `src/dev/auth-bypass-guard.test.ts`. Retirer également les adaptations de session/navigation dans `src/providers/SessionProvider.tsx`, `src/app/_layout.tsx`, `src/app/auth/login.tsx`, `src/app/auth/signup.tsx` et `src/components/AccountSettings.tsx`.
+
+Retirer les branches de données et d'actions de démonstration dans `src/features/passenger/data.ts`, `src/features/passenger/requests.ts`, `src/features/driver/data.ts`, `src/features/driver/TripOperations.tsx`, `src/features/payments/data.ts`, `src/features/notifications/data.ts`, `src/components/RatingPrompt.tsx`, `src/services/getRoute.ts`, `src/services/live-tracking.ts` et `src/services/push-notifications.ts`. Retirer aussi les call sites des écrans `src/app/passenger/point.tsx`, `src/app/request/[id].tsx`, `src/app/request-report.tsx`, `src/app/payment/[id].tsx`, `src/app/payment/receipt/[id].tsx`, `src/app/driver/index.tsx`, `src/app/driver/services.tsx`, `src/app/driver/vehicle.tsx` et `src/app/driver/documents.tsx`.
+
+Enfin, supprimer `scripts/check-no-dev-bypass.mjs`, son étape dans `.github/workflows/ci.yml` et la ligne de développement dans `.env.example`. Ne jamais activer `EXPO_PUBLIC_DEV_BYPASS_AUTH` dans un environnement de production ou de prévisualisation.
+
+Le routage ORS direct pour les sessions fictives est dans `src/dev/route-bypass.ts`, avec son call site `DEV-BYPASS` dans `src/services/getRoute.ts`. Supprimer les deux avant le lancement et retirer `EXPO_PUBLIC_DEV_ORS_KEY` de `.env.example`. Le fournisseur partagé `src/services/openrouteservice-provider.ts` reste nécessaire à la fonction Edge et ne doit pas être supprimé. Ne jamais définir la clé publique de développement dans un profil EAS preview/production, un fichier `.env.production` / `.env.preview` ou un workflow GitHub.

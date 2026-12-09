@@ -6,6 +6,8 @@ import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 import { supabase } from '@/services/supabase';
 import { stopTrackingForSignOut } from '@/services/live-tracking';
+// DEV-BYPASS: remove before launch
+import { isDevBypassActive } from '@/dev/auth-bypass';
 
 const TOKEN_KEY = 'mon-combi.push-token';
 let pushTokenSubscription: ReturnType<typeof Notifications.addPushTokenListener> | null = null;
@@ -21,6 +23,8 @@ if (Platform.OS !== 'web') {
 }
 
 export async function registerPushToken(): Promise<boolean | null> {
+  // DEV-BYPASS: remove before launch
+  if (isDevBypassActive()) return null;
   if (Platform.OS === 'web' || !Device.isDevice || !supabase) return null;
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('default', {
@@ -58,6 +62,8 @@ export async function registerPushToken(): Promise<boolean | null> {
 }
 
 export async function removePushToken() {
+  // DEV-BYPASS: remove before launch
+  if (isDevBypassActive()) return;
   await stopTrackingForSignOut();
   pushTokenSubscription?.remove();
   pushTokenSubscription = null;

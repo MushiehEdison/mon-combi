@@ -23,7 +23,8 @@ async function saveMode(mode: ThemeMode) {
 
 export function ThemeProvider({ children }: React.PropsWithChildren) {
   const systemScheme = useColorScheme();
-  const [mode, setModeState] = useState<ThemeMode>('système');
+  // Light is the default look. Dark (or following the system) is an explicit choice made in Settings.
+  const [mode, setModeState] = useState<ThemeMode>('clair');
   useEffect(() => { void getSavedMode().then((saved) => { if (saved) setModeState(saved); }); }, []);
   const setMode = useCallback((next: ThemeMode) => { setModeState(next); void saveMode(next); }, []);
   const resolved = mode === 'système' ? (systemScheme === 'dark' ? 'sombre' : 'clair') : mode;

@@ -6,6 +6,8 @@
     "retour": "Retour",
     "annuler": "Annuler",
     "réessayer": "Réessayer",
+    "oui": "Oui",
+    "non": "Non",
     "chargement": "Chargement…",
     "brandLine": "Mon Combi est un service de mise en relation, non transporteur",
     "homeTitle": "Mon Combi",
@@ -14,6 +16,33 @@
     "previewLink": "Ouvrir l’aperçu des composants",
     "previewTitle": "Aperçu du design",
     "previewSubtitle": "Composants de base et états",
+    "previewThemes": {
+      "passengerLight": "Passager — clair",
+      "driverLight": "Conducteur — clair",
+      "passengerDark": "Passager — sombre",
+      "driverDark": "Conducteur — sombre"
+    },
+    "previewRoutes": {
+      "title": "Écrans à vérifier",
+      "driverHome": "Conducteur · Accueil",
+      "driverMap": "Conducteur · Carte",
+      "driverHistory": "Conducteur · Historique",
+      "driverPayments": "Conducteur · Paiements",
+      "driverProfile": "Conducteur · Profil et Réglages",
+      "vehicle": "Véhicule",
+      "documents": "Documents de vérification",
+      "verification": "Suivi de vérification",
+      "passengerHome": "Passager · Accueil",
+      "passengerSettings": "Passager · Réglages",
+      "passengerHistory": "Passager · Historique",
+      "notifications": "Notifications",
+      "language": "Langue",
+      "help": "Aide et contact",
+      "about": "À propos",
+      "deleteAccount": "Suppression du compte",
+      "terms": "Conditions d’utilisation",
+      "privacy": "Politique de confidentialité"
+    },
     "themes": {
       "clair": "Clair",
       "sombre": "Sombre",
@@ -44,11 +73,16 @@
     "map": {
       "unavailableTitle": "Carte indisponible",
       "missingKey": "La carte nécessite une clé MapTiler dans la configuration de l’application.",
+      "nativeModuleMissing": "Cette version de l'application ne contient pas la carte, installez la dernière version",
+      "styleLoadFailed": "Impossible de charger la carte. Vérifiez votre connexion, puis réessayez.",
+      "styleLoadingTitle": "Chargement de la carte",
+      "styleLoading": "Le fond de carte est en cours de chargement.",
       "searchPlaceholder": "Où allez-vous ?",
       "searchAccessibility": "Rechercher une destination",
       "filter": "Filtrer les trajets",
       "zoomIn": "Agrandir la carte",
       "zoomOut": "Réduire la carte",
+      "resetNorth": "Réorienter la carte vers le nord",
       "locateMe": "Me localiser",
       "locating": "Recherche de votre position…",
       "locationDenied": "Position non autorisée. La carte est centrée sur Douala.",
@@ -73,8 +107,7 @@
       "slideTwoTitle": "Prix annoncé, conducteurs vérifiés.",
       "slideTwoBody": "Un prix annoncé à l'avance, des conducteurs dont les documents sont vérifiés et des points de rendez-vous clairs.",
       "commencer": "Commencer",
-      "illustrationOne": "Illustration de trajet entre Douala et Yaoundé",
-      "illustrationTwo": "Illustration de réservation vérifiée",
+      "previewIllustration": "Illustration des écrans d’introduction",
       "pageLabel": "Afficher la page {{page}}"
     },
     "role": {
@@ -124,7 +157,12 @@
       "themeLabel": "Thème",
       "switchToDriver": "Passer au compte conducteur",
       "switchToPassenger": "Passer au compte passager",
-      "brandFooter": "Mon Combi est un service de mise en relation, non transporteur."
+      "brandFooter": "Mon Combi est un service de mise en relation, non transporteur.",
+      "themeHint": "Le thème clair est utilisé par défaut. Le sombre est un choix : il sera mémorisé.",
+      "preferences": "Préférences",
+      "support": "Aide et informations",
+      "accountTitle": "Informations personnelles",
+      "dangerZone": "Zone sensible"
     }
   },
   "auth": {
@@ -140,7 +178,7 @@
       "submit": "Recevoir mon code",
       "validation": "Vérifiez votre nom, votre numéro et votre consentement.",
       "emailError": "Saisissez une adresse e-mail valide.",
-      "phonePlaceholder": "+237 6XX XXX XXX"
+      "phonePlaceholder": "6 12 34 56 78"
     },
     "login": {
       "title": "Connexion",
@@ -148,7 +186,7 @@
       "submit": "Recevoir mon code",
       "signupLink": "Créer un compte",
       "existing": "J’ai déjà un compte",
-      "phonePlaceholder": "+237 6XX XXX XXX"
+      "phonePlaceholder": "6 12 34 56 78"
     },
     "code": {
       "title": "Vérification",
@@ -159,7 +197,7 @@
       "resendTimer": "Renvoyer dans {{seconds}} s"
     },
     "errors": {
-      "phone": "Entrez un numéro camerounais valide : +237 suivi de 9 chiffres commençant par 6.",
+      "phone": "Entrez un numéro camerounais valide de 9 chiffres commençant par 6.",
       "incorrect": "Code incorrect. Vérifiez le code et réessayez.",
       "expired": "Ce code a expiré. Demandez-en un nouveau.",
       "attempts": "Trop de tentatives. Attendez un instant avant de réessayer.",
@@ -174,23 +212,51 @@
       "email": "E-mail",
       "save": "Enregistrer",
       "saved": "Modifications enregistrées.",
+      "savedSimulated": "Modifications enregistrées (simulé).",
       "delete": "Supprimer mon compte",
       "deleteInfo": "Cette action crée une demande de suppression. L’équipe Mon Combi la traitera et vous informera. Votre compte et vos données ne sont pas supprimés immédiatement depuis l’application.",
       "deleteConfirm": "Envoyer la demande",
       "deleteSubmitted": "Votre demande a été envoyée. L’équipe Mon Combi vous informera lorsque son traitement sera terminé.",
       "deleteAlreadyRequested": "Une demande de suppression est déjà en cours de traitement.",
       "deleteError": "La demande n’a pas pu être envoyée. Vérifiez votre connexion et réessayez.",
-      "signOut": "Se déconnecter"
+      "deleteSimulated": "Demande de suppression simulée. Aucune donnée n’a été envoyée.",
+      "signOut": "Se déconnecter",
+      "signOutConfirmTitle": "Se déconnecter ?",
+      "signOutConfirmBody": "Vous devrez vous reconnecter pour accéder à votre compte.",
+      "signOutConfirmAction": "Confirmer la déconnexion"
     }
   },
   "legal": {
     "terms": {
-      "title": "Conditions d’utilisation"
+      "title": "Conditions d’utilisation",
+      "intro": "Les présentes conditions décrivent l’utilisation de Mon Combi pour rechercher, proposer et réserver des trajets interurbains au Cameroun.",
+      "serviceTitle": "1. Le service",
+      "service": "Mon Combi est une plateforme de mise en relation entre des passagers qui recherchent une place et des conducteurs qui proposent un trajet, notamment entre des villes comme Douala et Yaoundé. Sauf indication contraire dans l’application, Mon Combi organise la réservation mais n’est pas le transporteur et n’exploite pas le véhicule.",
+      "accountTitle": "2. Compte et informations",
+      "account": "Chaque utilisateur doit fournir des informations exactes, protéger l’accès à son compte et l’utiliser à des fins légales. Le passager choisit un trajet, un point de rendez-vous et le nombre de places. Le conducteur décrit son véhicule et ses départs, maintient les documents requis à jour et ne peut accéder aux fonctions réservées aux conducteurs qu’après les vérifications indiquées dans l’application.",
+      "bookingTitle": "3. Réservations et paiements",
+      "booking": "Le prix, le nombre de places, le point de rendez-vous, l’heure de départ, les frais éventuels et le statut de la réservation sont ceux affichés avant confirmation. Les paiements peuvent notamment suivre les instructions Mobile Money indiquées pour MTN ou Orange ; la devise et le montant applicables sont affichés dans l’application. Ne communiquez jamais votre code secret ou code de validation à un autre utilisateur. Un reçu ou un statut de paiement dans l’application constitue la référence de suivi.",
+      "conductTitle": "4. Utilisation et sécurité",
+      "conduct": "Le conducteur reste responsable du véhicule, de son aptitude à transporter les passagers, des autorisations et assurances nécessaires ainsi que du respect des règles de circulation applicables au Cameroun. Le passager doit respecter les consignes de sécurité, le point de rendez-vous et les autres occupants. Chaque partie reste responsable de ses actes, de ses effets personnels et des informations qu’elle publie. Il est interdit de détourner le service, de publier des informations trompeuses ou de contourner une vérification.",
+      "cancellationTitle": "5. Annulation et assistance",
+      "cancellation": "Les conditions applicables à une annulation, à une absence ou à une modification sont présentées dans le parcours concerné lorsqu’elles sont disponibles. Elles peuvent dépendre du statut de la réservation et du paiement. En cas de désaccord ou de remboursement à examiner, contactez l’assistance depuis la rubrique Aide et contact ; l’affichage d’une demande ne signifie pas qu’un remboursement est déjà exécuté."
     },
     "privacy": {
-      "title": "Politique de confidentialité"
+      "title": "Politique de confidentialité",
+      "intro": "Cette politique explique les catégories de données utilisées par Mon Combi pour faire fonctionner le service de réservation et de mise en relation.",
+      "dataTitle": "Données utilisées",
+      "data": "Selon les fonctions activées, Mon Combi traite le nom, le numéro de téléphone et l’adresse e-mail facultative, les trajets et réservations, les informations nécessaires au suivi des paiements, les avis, les préférences de notification, la position si l’utilisateur l’autorise et les justificatifs transmis par les conducteurs pour leur vérification.",
+      "purposeTitle": "Pourquoi ces données sont utilisées",
+      "purpose": "Ces données servent à créer et sécuriser les comptes, afficher les trajets pertinents, transmettre et gérer les demandes de réservation, faciliter le contact lié à un trajet, suivre les paiements, vérifier les conducteurs, répondre aux demandes d’assistance et prévenir les abus ou incidents.",
+      "sharingTitle": "Accès et partage",
+      "sharing": "Les informations nécessaires à une réservation sont communiquées au passager et au conducteur concernés afin d’organiser le trajet et le rendez-vous. Les justificatifs de vérification sont accessibles aux personnes chargées du contrôle. Les données peuvent être traitées par les prestataires techniques ou de paiement nécessaires au service ; elles ne sont pas vendues à des fins publicitaires.",
+      "locationTitle": "Position et partage",
+      "location": "La géolocalisation est facultative et peut aider à afficher les points de rendez-vous proches ou à suivre un trajet lorsque cette fonction est activée. La position de trajet est partagée avec les personnes concernées par la réservation selon les indications affichées dans l’application. Les données ne sont pas destinées à être publiées comme une position générale de l’utilisateur.",
+      "retentionTitle": "Conservation et droits",
+      "retention": "Les données sont conservées pendant la durée nécessaire au fonctionnement du service, au suivi des réservations et paiements, à la sécurité et au respect des règles applicables en République du Cameroun. Vous pouvez contacter l’équipe pour demander l’accès ou la rectification de vos informations, ou déposer une demande de suppression. Une demande de suppression est examinée par l’équipe et ne supprime pas automatiquement les données depuis l’application ; certaines informations peuvent devoir être conservées pour le suivi d’un paiement ou une obligation applicable."
     },
-    "placeholder": "Mon Combi utilise vos coordonnées et les informations de trajet pour organiser les déplacements, vous mettre en relation et assurer le suivi des paiements. Votre position est partagée avec les passagers concernés uniquement pendant un trajet actif. Les positions de trajet sont conservées au maximum 24 heures. Les documents de vérification sont réservés à l’équipe autorisée. Nous ne vendons pas vos données. Les services de cartographie, de SMS et de notifications peuvent recevoir les données nécessaires à leur fonctionnement. Vous pouvez demander la suppression de votre compte depuis Profil ou Paramètres. Cette demande est traitée par l’équipe et ne supprime pas immédiatement les données; certaines informations peuvent être conservées lorsque la loi ou le suivi d’un paiement l’exige. Contactez l’équipe Mon Combi pour toute question."
+    "illustrationsCredit": "Illustrations par Storyset",
+    "placeholder": "Mon Combi utilise les données nécessaires aux fonctions activées dans l’application. Les détails de traitement doivent être confirmés avec l’équipe avant publication."
   },
   "search": {
     "back": "Retour à la carte",
@@ -237,7 +303,8 @@
     "driving": "En voiture",
     "meetingSummary": "Rendez-vous",
     "departAt": "Départ à {{time}}",
-    "seatsLeft": "{{count}} places restantes",
+    "seatsLeft_one": "{{count}} place restante",
+    "seatsLeft_other": "{{count}} places restantes",
     "totalPrice": "Total : {{price}}",
     "approximateRoute": "Itinéraire approximatif",
     "confirmRequest": "Confirmer ma demande",
@@ -251,11 +318,13 @@
   },
   "requests": {
     "errorTitle": "Une erreur est survenue",
+    "route": "{{from}} vers {{to}}",
     "createError": "Impossible d’envoyer la demande. Vérifiez votre connexion puis réessayez.",
     "noPickup": "Aucun point de rendez-vous disponible à proximité. Choisissez un point sur la carte.",
     "confirmTitle": "Confirmer votre demande",
     "confirmRoute": "{{from}} → {{to}}",
-    "seatsCount": "{{count}} place(s)",
+    "seatsCount_one": "{{count}} place",
+    "seatsCount_other": "{{count}} places",
     "unconfirmedNotice": "Votre demande n'est pas une réservation confirmée tant que le conducteur ne l'a pas acceptée.",
     "publish": "Publier ma demande",
     "publishTitle": "Publier une demande ouverte",
@@ -333,7 +402,11 @@
     "driverCancelled": "Le conducteur a annulé le départ. Contactez l’équipe si vous avez déjà effectué un paiement.",
     "departurePlaceholder": "Ex. 08:00",
     "cancelError": "Impossible d’annuler cette demande. Elle a peut-être déjà été payée ou prise en charge.",
-    "avatarFallback": "Mon Combi"
+    "avatarFallback": "Mon Combi",
+    "detailWhen": "Date et heure",
+    "detailDriver": "Conducteur",
+    "detailSeats": "Places",
+    "detailAmount": "Montant"
   },
   "payment": {
     "title": "Paiement du trajet",
@@ -344,6 +417,7 @@
     "orange": "Orange Money",
     "phone": "Numéro Mobile Money",
     "phoneHint": "Saisissez le numéro associé à votre compte Mobile Money.",
+    "phonePlaceholder": "6 12 34 56 78",
     "phoneError": "Saisissez un numéro mobile camerounais valide.",
     "continue": "Continuer",
     "confirmTitle": "Confirmer le paiement",
@@ -374,7 +448,8 @@
     "receiptDate": "Date : {{date}}",
     "receiptRoute": "Trajet : {{from}} → {{to}}",
     "receiptPoint": "Point de rendez-vous : {{point}}",
-    "receiptSeats": "Places : {{count}}",
+    "receiptSeats_one": "Place : {{count}}",
+    "receiptSeats_other": "Places : {{count}}",
     "receiptAmount": "Montant payé : {{amount}}",
     "receiptMethod": "Moyen de paiement : {{method}}",
     "shareText": "Partager le reçu",
@@ -390,7 +465,66 @@
   "settings": {
     "notifications": "Notifications",
     "helpContact": "Aide et contact",
-    "about": "À propos · version {{version}}"
+    "about": "À propos · version {{version}}",
+    "aboutTitle": "À propos",
+    "passengerHistory": "Consulter vos réservations passées",
+    "language": {
+      "title": "Langue",
+      "description": "L’application est actuellement disponible en français.",
+      "french": "Français",
+      "current": "Langue actuelle"
+    },
+    "notificationsDescription": "Choisissez les catégories d’alertes que vous souhaitez retrouver sur cet appareil.",
+    "notificationsLocalOnly": "Ce réglage est conservé sur cet appareil. Il ne modifie pas encore les notifications envoyées ni les autorisations du téléphone.",
+    "help": {
+      "title": "Aide et contact",
+      "heading": "Besoin d’aide ?",
+      "description": "Contactez l’équipe Mon Combi pour une question sur votre compte, un trajet ou un paiement.",
+      "contact": "Contacter l’équipe sur WhatsApp",
+      "phone": "Appeler l’équipe",
+      "unavailable": "Les coordonnées officielles de l’assistance ne sont pas encore configurées.",
+      "openError": "Impossible d’ouvrir cette option de contact depuis votre appareil.",
+      "faqTitle": "Questions fréquentes",
+      "faq": {
+        "booking": {
+          "question": "Comment réserver une place ?",
+          "answer": "Choisissez une destination, un point de rendez-vous et un départ disponible, puis indiquez le nombre de places. Suivez le statut de votre demande dans l’application : la place n’est confirmée que lorsque le statut l’indique."
+        },
+        "payment": {
+          "question": "Comment payer mon trajet ?",
+          "answer": "Utilisez uniquement les instructions de paiement affichées pour votre réservation, notamment celles de MTN Mobile Money ou Orange Money lorsqu’elles sont proposées. Vérifiez le montant et conservez votre reçu. Ne partagez jamais votre code secret."
+        },
+        "cancellation": {
+          "question": "Que faire si je dois annuler ?",
+          "answer": "Ouvrez votre réservation et utilisez l’action d’annulation si elle est disponible. Les conséquences et l’éventuel remboursement dépendent du statut du trajet et du paiement ; contactez l’assistance si votre situation nécessite un examen."
+        },
+        "verification": {
+          "question": "Quand un conducteur peut-il proposer un trajet ?",
+          "answer": "Le conducteur doit compléter les informations du véhicule et transmettre les justificatifs demandés. Certaines fonctions restent indisponibles jusqu’à ce que l’équipe ait vérifié le dossier."
+        }
+      }
+    },
+    "notificationCategories": {
+      "requests": "Demandes de réservation",
+      "requestsDescription": "Nouvelles demandes et changements de statut.",
+      "trips": "Mises à jour des trajets",
+      "tripsDescription": "Départs, rendez-vous et informations de trajet.",
+      "payments": "Paiements",
+      "paymentsDescription": "Paiements, remboursements et versements.",
+      "news": "Informations du service",
+      "newsDescription": "Annonces et informations générales de Mon Combi."
+    },
+    "notificationsLoadError": "Impossible de lire ces préférences locales. Vérifiez le stockage de cet appareil.",
+    "notificationsSaveError": "Impossible d’enregistrer ces préférences sur cet appareil.",
+    "about": {
+      "version": "Version {{version}}",
+      "description": "Mon Combi facilite la mise en relation entre passagers et conducteurs pour les trajets interurbains.",
+      "credits": "Crédit des illustrations : Storyset."
+    },
+    "delete": {
+      "heading": "Demander la suppression de votre compte",
+      "draftDetails": "L’envoi crée une demande à traiter par l’équipe. Il ne supprime pas immédiatement votre compte ni les données qui doivent être conservées pour des obligations légales ou le suivi d’un paiement."
+    }
   },
   "driver": {
     "error": "Les informations du compte conducteur sont indisponibles. Réessayez.",
@@ -413,7 +547,52 @@
         "name": "Combi Cargo",
         "description": "Déménagement et transport de colis. Prix communiqué après examen.",
         "rule": "En test. Un véhicule pick-up ou camion est requis; le compte doit être vérifié."
+      },
+      "save": "Enregistrer mes services",
+      "noServiceSelected": "Choisissez au moins un service.",
+      "lockedUntilVerified": "Vous pouvez préparer vos services, mais ils resteront indisponibles jusqu’à la vérification de votre compte.",
+      "selected": "Choisi",
+      "notSelected": "Non choisi",
+      "routeLabel": "Trajet proposé",
+      "route": "Douala ↔ Yaoundé",
+      "pickupPoints": "Points de départ proposés",
+      "daysLabel": "Jours habituels",
+      "departureTime": "Heure habituelle de départ",
+      "pricePerSeat": "Prix par place (FCFA)",
+      "proPrice": "Prix fixe Combi Pro : {{price}} par place",
+      "priceRange": "Prix autorisé : de {{min}} à {{max}} par place.",
+      "seats": "Places disponibles",
+      "proSeats_one": "{{count}} place disponible dans votre véhicule.",
+      "proSeats_other": "{{count}} places disponibles dans votre véhicule.",
+      "cargoScheduleNote": "Les horaires et le prix des services de transport de colis sont confirmés avec l’équipe.",
+      "noPickupPoints": "Aucun point de départ disponible",
+      "noPickupPointsBody": "Les points de départ s’afficheront ici dès qu’ils seront configurés.",
+      "storageError": "Impossible de charger ou d’enregistrer vos horaires sur cet appareil. Réessayez.",
+      "days": {
+        "lundi": "Lundi",
+        "mardi": "Mardi",
+        "mercredi": "Mercredi",
+        "jeudi": "Jeudi",
+        "vendredi": "Vendredi",
+        "samedi": "Samedi",
+        "dimanche": "Dimanche"
+      },
+      "errors": {
+        "pickup_required": "Choisissez au moins un point de départ.",
+        "days_required": "Choisissez au moins un jour.",
+        "time_invalid": "Saisissez une heure au format 08:30.",
+        "price_invalid": "Saisissez un prix en nombres entiers.",
+        "price_min": "Le prix est inférieur au minimum autorisé.",
+        "price_max": "Le prix dépasse le maximum autorisé.",
+        "seats_invalid": "Saisissez au moins une place disponible.",
+        "seats_vehicle": "Le nombre de places ne peut pas dépasser celui du véhicule."
       }
+    },
+    "shortcuts": {
+      "vehicle": "Véhicule",
+      "verification": "Vérification du compte",
+      "services": "Mes services",
+      "documents": "Documents à vérifier"
     },
     "checklist": {
       "title": "Votre compte conducteur",
@@ -435,12 +614,78 @@
       "locked": "Disponibilité verrouillée",
       "lockReason": "La vérification du compte doit être validée avant de passer en ligne."
     },
+    "homeMap": {
+      "noService": "Aucun service sélectionné",
+      "available": "Disponible",
+      "unavailable": "Indisponible",
+      "nextService": "{{service}} · prochain départ à {{time}}",
+      "serviceList": "Services : {{services}}",
+      "verify": "Vérifier mon compte",
+      "title": "Demandes autour de vous",
+      "subtitle": "Consultez les demandes et les départs près de votre position.",
+      "selectedPoint": "Point sélectionné : {{point}}",
+      "simulated": "Action simulée dans cette session.",
+      "locationUnavailable": "Votre position est indisponible",
+      "unavailableTitle": "Vous êtes indisponible",
+      "unavailableBody": "Passez en mode disponible pour recevoir les demandes.",
+      "addressed": "Demandes qui vous sont adressées",
+      "forYou": "Pour vous",
+      "noAddressed": "Aucune demande ne vous est adressée",
+      "noAddressedBody": "Les nouvelles demandes apparaîtront ici.",
+      "nearby": "Demande à proximité",
+      "passengersWaiting_one": "{{count}} place en attente",
+      "passengersWaiting_other": "{{count}} places en attente",
+      "noNearby": "Aucune demande à proximité",
+      "noNearbyBody": "Les demandes disponibles apparaîtront ici.",
+      "createForRequest": "Créer un départ pour cette demande"
+    },
+    "map": {
+      "actionSuccess": "Le trajet a été mis à jour.",
+      "activeTrip": "Trajet en cours",
+      "pickupPoints": "Points de rendez-vous et demandes à proximité",
+      "createDeparture": "Créer un départ",
+      "noActiveTrip": "Aucun trajet confirmé ou en cours",
+      "noActiveBody": "Les demandes et les départs disponibles apparaîtront ici.",
+      "goOnlineToSeeDemand": "Passez en mode disponible pour consulter les demandes.",
+      "filters": {
+        "title": "Filtrer les demandes",
+        "point": "Point de rendez-vous",
+        "destination": "Destination",
+        "time": "Départ",
+        "all": "Tous",
+        "anytime": "Toutes les dates",
+        "today": "Aujourd’hui",
+        "tomorrow": "Demain"
+      },
+      "linkedRequests": "Demandes liées à un départ",
+      "openDeparture": "Voir le départ",
+      "noDemand": "Aucune demande pour ces filtres",
+      "noDemandBody": "Modifiez les filtres ou revenez plus tard.",
+      "noMatchingDeparture": "Aucun départ correspondant",
+      "createForRequest": "Créez un départ adapté à cette demande.",
+      "tripSummary": "Résumé du trajet",
+      "departure": "Départ",
+      "seatsFilled_one": "{{taken}} place prise sur {{total}}",
+      "seatsFilled_other": "{{taken}} places prises sur {{total}}",
+      "passengerCount_one": "{{count}} passager",
+      "passengerCount_other": "{{count}} passagers",
+      "tripEarnings": "Revenu brut estimé : {{amount}}",
+      "pickups": "Passagers au point de départ",
+      "callUnavailable": "Appel non disponible en mode test."
+    },
     "vehicle": {
       "title": "Véhicule",
+      "addTitle": "Ajouter un véhicule",
+      "savedSuccess": "Véhicule enregistré avec succès.",
+      "return": "Retour",
+      "modify": "Modifier",
       "brand": "Marque",
       "model": "Modèle",
       "color": "Couleur",
       "plate": "Plaque d’immatriculation",
+      "year": "Année du véhicule",
+      "yearUnavailable": "Non renseignée",
+      "yearLocalOnly": "Cette information est enregistrée sur cet appareil et n’est pas encore synchronisée.",
       "type": "Type de véhicule",
       "seats": "Nombre de places (1 à 100)",
       "airConditioning": "Climatisation",
@@ -449,6 +694,7 @@
       "addPhoto": "Ajouter une photo",
       "replacePhoto": "Remplacer la photo",
       "save": "Enregistrer le véhicule",
+      "simulated": "Modifications simulées dans cette session.",
       "types": {
         "berline": "Berline",
         "minibus": "Minibus",
@@ -456,43 +702,66 @@
         "camion": "Camion"
       },
       "errors": {
+        "required": "Ce champ est requis.",
+        "too_long": "Cette valeur est trop longue.",
+        "seats": "Saisissez un nombre entier de places entre 1 et 100.",
+        "year": "Saisissez une année valide à partir de 1950.",
+        "photo_required": "Ajoutez une photo du véhicule.",
         "validation": "Renseignez tous les champs et choisissez une photo du véhicule.",
         "cargo_vehicle": "Pour Combi Cargo, choisissez un pick-up ou un camion.",
         "save_error": "Impossible d’enregistrer le véhicule. Réessayez.",
         "upload_read_error": "Impossible de lire ce fichier. Choisissez-en un autre.",
         "upload_type_error": "Format refusé. Utilisez un fichier JPEG ou PNG.",
         "upload_size_error": "Le fichier dépasse la limite de 5 Mo.",
-        "upload_network_error": "Envoi impossible. Vérifiez votre connexion puis réessayez."
+        "upload_network_error": "Envoi impossible. Vérifiez votre connexion puis réessayez.",
+        "year_storage_error": "Le véhicule est enregistré, mais l’année n’a pas pu être sauvegardée sur cet appareil."
       }
     },
     "documents": {
       "title": "Documents de vérification",
-      "consent": "J'accepte que Mon Combi utilise mes informations, ma photo et mes documents pour vérifier mon profil. Ils ne sont pas vendus ; je peux demander leur suppression par WhatsApp.",
+      "consent": "J’accepte que Mon Combi utilise mes informations, ma photo et mes documents pour vérifier mon profil. Ils ne sont pas vendus ; je peux demander leur suppression à l’équipe Mon Combi.",
       "types": {
         "permis": "Permis de conduire valide",
         "carte_grise": "Carte grise du véhicule",
         "assurance": "Assurance en cours de validité",
         "visite_technique": "Visite technique valide",
         "piece_identite": "Pièce d’identité",
-        "photo": "Photo de vous (visage visible)"
+        "photo": "Photo du conducteur (visage visible)",
+        "vehiclePhoto": "Photo du véhicule"
       },
       "status": {
-        "todo": "À envoyer",
-        "pending": "En attente de vérification",
-        "valid": "Validé",
+        "todo": "Manquant",
+        "pending": "En attente",
+        "valid": "Vérifié",
         "rejected": "Refusé"
       },
       "reason": "Motif du refus : {{reason}}",
       "preview": "Aperçu du document",
+      "previewError": "Impossible d’afficher ce document. Réessayez.",
       "pdfPreview": "Document PDF · toucher pour ouvrir",
       "takePhoto": "Prendre une photo",
       "chooseFile": "Choisir un fichier",
       "replace": "Remplacer",
       "submit": "Envoyer pour vérification",
+      "retry": "Réessayer",
+      "completeBadge": "Complet",
+      "missingBadge": "À compléter",
+      "allComplete": "Tous les justificatifs sont prêts à être envoyés.",
+      "missingCount_one": "{{count}} justificatif à ajouter ou à remplacer.",
+      "missingCount_other": "{{count}} justificatifs à ajouter ou à remplacer.",
+      "openVerification": "Consulter le suivi de vérification",
+      "missingDocuments": "Ajoutez les documents requis, y compris une photo du véhicule, avant l’envoi du dossier.",
+      "additionalRequirements": "Le processus de vérification actuel demande aussi une visite technique et une photo du conducteur.",
+      "vehiclePhotoStatusNote": "Le statut de cette photo suit celui du dossier global ; un refus de dossier ne désigne pas nécessairement cette image.",
+      "simulatedUpload": "Fichier de démonstration conservé en mémoire (simulé).",
+      "addVehiclePhoto": "Ajouter la photo depuis Véhicule",
+      "replaceVehiclePhoto": "Remplacer la photo depuis Véhicule",
+      "consentStorageError": "Impossible d’enregistrer votre consentement sur cet appareil. Réessayez.",
       "submitError": "Impossible d’envoyer le dossier. Réessayez.",
       "errors": {
         "consent_required": "Cochez le consentement avant le premier envoi.",
         "camera_denied": "Autorisez l’accès à l’appareil photo pour prendre une photo.",
+        "preview_error": "Impossible d’afficher ce document. Réessayez.",
         "upload_read_error": "Impossible de lire ce fichier. Réessayez.",
         "upload_type_error": "Format non accepté. Choisissez un JPEG, PNG ou PDF.",
         "upload_size_error": "Le fichier dépasse la limite de 5 Mo.",
@@ -506,14 +775,35 @@
       "valide": "Compte vérifié",
       "refuse": "Modifications demandées",
       "body": {
-        "non_soumis": "Ajoutez votre véhicule et les six documents requis, puis envoyez votre dossier.",
+        "non_soumis": "Ajoutez votre véhicule et les justificatifs requis, puis envoyez votre dossier.",
         "en_verification": "Votre dossier a été envoyé à l’équipe Mon Combi. Nous vous informerons après examen.",
         "valide": "Votre compte conducteur est vérifié. Vous pouvez activer votre disponibilité.",
         "refuse": "Consultez le motif du refus, corrigez les éléments concernés et renvoyez votre dossier."
       },
       "reason": "Motif : {{reason}}",
       "fix": "Corriger mes documents",
-      "openDocuments": "Compléter les documents"
+      "openDocuments": "Compléter les documents",
+      "submit": "Soumettre pour vérification",
+      "submitError": "L’envoi du dossier a échoué. Vérifiez votre connexion puis réessayez.",
+      "openStep": "Ouvrir cette étape",
+      "nextStep": "Que se passe-t-il ensuite ?",
+      "expectedWait": "Après l’envoi, l’équipe examine votre dossier sous {{wait}}.",
+      "stepState": {
+        "done": "Terminé",
+        "current": "À faire",
+        "blocked": "À venir"
+      },
+      "steps": {
+        "profile": "Profil complet",
+        "completeProfile": "Ajoutez votre nom et votre numéro de téléphone dans votre profil.",
+        "vehicle": "Véhicule ajouté",
+        "addVehicle": "Ajoutez les informations et la photo de votre véhicule.",
+        "documents": "Documents envoyés",
+        "sendDocuments": "Ajoutez les justificatifs requis et envoyez le dossier.",
+        "review": "Examen du dossier",
+        "verified": "Compte vérifié",
+        "rejected": "Modifications demandées"
+      }
     },
     "profile": {
       "vehicle": "Véhicule",
@@ -521,13 +811,20 @@
       "verification": "Vérification du compte",
       "services": "Mes services",
       "servicesMissing": "Aucun service choisi",
-      "open": "Gérer"
+      "open": "Gérer",
+      "sectionTitle": "Mon espace conducteur",
+      "completedTrips_one": "{{count}} trajet terminé",
+      "completedTrips_other": "{{count}} trajets terminés",
+      "monthlyEarnings": "Ce mois : {{due}} à verser · {{paid}} versés"
     },
     "trips": {
       "today": "Aujourd’hui",
       "summary": "Votre journée",
-      "tripCount": "{{count}} départ(s)",
-      "passengerCount": "{{count}} passager(s)",
+      "tripCount_one": "{{count}} départ",
+      "tripCount_other": "{{count}} départs",
+      "passengerCount_one": "{{count}} passager",
+      "passengerCount_other": "{{count}} passagers",
+      "passengerCountLabel": "Places transportées",
       "services": "Mes services",
       "nearRequests": "Demandes proches",
       "noRequests": "Aucune demande en attente pour le moment.",
@@ -536,7 +833,8 @@
       "waitingAtPoint": "{{count}} en attente",
       "destinationLabel": "Ville d’arrivée",
       "point": "Point de rendez-vous",
-      "seats": "{{count}} place(s)",
+      "seats_one": "{{count}} place",
+      "seats_other": "{{count}} places",
       "distance": "À {{distance}}",
       "destination": "Vers {{city}}",
       "accept": "Accepter",
@@ -584,7 +882,8 @@
       "codeUsed": "Ce code d’embarquement a déjà été validé.",
       "cameraPermission": "Autoriser la caméra",
       "cameraPermissionDenied": "L’accès caméra est refusé. Saisissez le code à six chiffres.",
-      "codeSuccess": "Embarquement validé pour {{name}} · {{count}} place(s).",
+      "codeSuccess_one": "Embarquement validé pour {{name}} · {{count}} place.",
+      "codeSuccess_other": "Embarquement validé pour {{name}} · {{count}} places.",
       "start": "Démarrer le trajet",
       "startHelp": "Validez au moins un passager payé avant de démarrer.",
       "finish": "Terminer le trajet",
@@ -611,6 +910,9 @@
       "payments": {
         "due": "Montant à verser",
         "paidOut": "Total déjà versé",
+        "walletTitle": "Solde et versements",
+        "availableBalance": "Montant à verser",
+        "pendingPayouts": "Versements en attente",
         "today": "Aujourd’hui",
         "week": "Semaine",
         "month": "Mois",
@@ -622,6 +924,11 @@
         "gross": "Montant brut : {{amount}}",
         "commission": "Commission : {{amount}}",
         "net": "Votre net : {{amount}}",
+        "grossLabel": "Montant brut",
+        "commissionLabel": "Commission",
+        "netLabel": "Montant net",
+        "payoutStatus": "Statut du versement",
+        "reference": "Référence",
         "toPay": "À verser",
         "paid": "Versé",
         "payouts": "Versements reçus",
@@ -642,13 +949,29 @@
   },
   "ratings": {
     "title": "Évaluer {{name}}",
-    "starLabel": "{{count}} étoiles",
+    "myRating": "Ma note moyenne",
+    "starLabel_one": "{{count}} étoile",
+    "starLabel_other": "{{count}} étoiles",
     "comment": "Commentaire (facultatif)",
     "send": "Envoyer mon évaluation",
     "later": "Plus tard",
     "error": "Impossible d’envoyer cette évaluation. Réessayez.",
     "loadError": "Impossible de charger les évaluations en attente.",
     "laterError": "Impossible de différer cette demande. Réessayez."
+  },
+  "routing": {
+    "summary": "Itinéraire",
+    "approximate": "Itinéraire approximatif",
+    "straightDistanceLabel": "Distance à vol d’oiseau",
+    "distanceAndDuration": "{{distance}} · {{duration}}",
+    "arrival": "Arrivée estimée à {{time}}",
+    "nextInstruction": "Prochaine étape",
+    "mainRoute": "Itinéraire principal",
+    "alternativeRoute": "Autre itinéraire {{number}}",
+    "showSteps": "Voir les étapes",
+    "hideSteps": "Masquer les étapes",
+    "retry": "Réessayer",
+    "noInstructions": "Les étapes ne sont pas disponibles."
   },
   "tracking": {
     "driverArrived": "Le conducteur est arrivé.",

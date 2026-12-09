@@ -3,13 +3,30 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 import { supabase } from '@/services/supabase';
+// DEV-BYPASS: remove before launch
+import { isDevBypassActive } from '@/dev/auth-bypass';
 
 const TASK = 'mon-combi-driver-live-location';
 const ACTIVE_TRIP_KEY = 'mon-combi.active-tracking-trip';
 let foregroundSubscription: Location.LocationSubscription | null = null;
+export type LiveDriverPosition = { coordinate: { latitude: number; longitude: number }; heading: number | null };
+const positionListeners = new Set<(position: LiveDriverPosition) => void>();
+function notifyPosition(position: Location.LocationObject) {
+  const value: LiveDriverPosition = {
+    coordinate: { latitude: position.coords.latitude, longitude: position.coords.longitude },
+    heading: position.coords.heading,
+  };
+  positionListeners.forEach((listener) => listener(value));
+}
+export function subscribeToDriverPosition(listener: (position: LiveDriverPosition) => void): () => void {
+  positionListeners.add(listener);
+  return () => positionListeners.delete(listener);
+}
 
 if (Platform.OS !== 'web') {
   TaskManager.defineTask(TASK, async ({ data, error }) => {
+    // DEV-BYPASS: remove before launch
+    if (isDevBypassActive()) return;
     const tripId = await AsyncStorage.getItem(ACTIVE_TRIP_KEY);
     if (error) {
       await stopDriverTracking(tripId ?? undefined);
@@ -19,18 +36,24 @@ if (Platform.OS !== 'web') {
     const locations = (data as { locations?: Location.LocationObject[] } | undefined)?.locations;
     const latest = locations?.at(-1);
     if (!tripId || !latest) return;
+    notifyPosition(latest);
     const { error: publishError } = await supabase.rpc('publish_driver_location', { p_trip_id: tripId, p_latitude: latest.coords.latitude, p_longitude: latest.coords.longitude });
     if (publishError && /trajet est terminé|indisponible|en ligne/i.test(publishError.message)) await stopDriverTracking(tripId);
   });
 }
 
 async function publish(tripId: string, position: Location.LocationObject) {
+  // DEV-BYPASS: remove before launch
+  if (isDevBypassActive()) return;
   if (!supabase) return;
+  notifyPosition(position);
   const { error } = await supabase.rpc('publish_driver_location', { p_trip_id: tripId, p_latitude: position.coords.latitude, p_longitude: position.coords.longitude });
   if (error && /trajet est terminé|indisponible|en ligne/i.test(error.message)) await stopDriverTracking(tripId);
 }
 
 export async function startDriverTracking(tripId: string) {
+  // DEV-BYPASS: remove before launch
+  if (isDevBypassActive()) return;
   if (!supabase) throw new Error('supabase_configuration');
   const foreground = await Location.requestForegroundPermissionsAsync();
   if (!foreground.granted) throw new Error('location_permission_denied');

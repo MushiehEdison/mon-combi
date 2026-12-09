@@ -31,8 +31,9 @@ Dans le tableau de bord Supabase, ouvrez les secrets des Edge Functions et ajout
 supabase login
 supabase link --project-ref <référence-du-projet>
 supabase secrets set ORS_API_KEY=<clé-fournisseur>
-supabase functions deploy route
-supabase db push
+npx supabase functions deploy route --use-api
 ```
+
+Après déploiement, vérifiez l’itinéraire hébergé avec `ROUTE_ACCESS_TOKEN=<jeton-utilisateur> node scripts/check-route.mjs`. Le script lit l’URL et la clé publiable dans le `.env` racine, envoie un itinéraire de Douala à Yaoundé avec un arrêt à Douala, puis n’affiche que le statut HTTP et les métriques du trajet. Il ne révèle ni la clé ni le jeton.
 
 Pour exécuter le script des départs de démonstration sur un projet hébergé de test, utilisez `psql` avec l’URL de connexion de ce projet et le même `-v driver_user_id=...`. N’insérez pas ces trajets dans le projet de production.

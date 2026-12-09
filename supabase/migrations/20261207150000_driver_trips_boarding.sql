@@ -337,6 +337,6 @@ do $$ begin
    perform cron.schedule('mon-combi-cancel-unfilled-trips','0 * * * *','select public.cancel_unfilled_trips();');
   end if;
  end if;
-exception when insufficient_privilege or undefined_table or undefined_schema then
+exception when insufficient_privilege or undefined_table or invalid_schema_name then
   raise notice 'pg_cron is not enabled or permitted; configure a Supabase scheduled Edge Function to call cancel_unfilled_trips as service_role.';
 end $$;

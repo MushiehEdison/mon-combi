@@ -11,7 +11,7 @@ export default function SplashRoute() {
     const routeTimer = setTimeout(() => router.replace('/intro-1'), 1200);
     return () => { clearTimeout(fadeTimer); clearTimeout(routeTimer); };
   }, [opacity]);
-  return <Screen circles style={styles.screen}><Animated.View style={[styles.center, { opacity }]}><LogoMark /></Animated.View></Screen>;
+  return <Screen style={styles.screen}><Animated.View style={[styles.center, { opacity }]}><LogoMark /></Animated.View></Screen>;
 }
 
-const styles = StyleSheet.create({ screen: { justifyContent: 'center', overflow: 'hidden' }, center: { alignItems: 'center', justifyContent: 'center', flex: 1 } });
+const styles = StyleSheet.create({ screen: { justifyContent: 'center' }, center: { alignItems: 'center', justifyContent: 'center', flex: 1 } });

@@ -3,6 +3,9 @@ import { useState } from 'react';
 import type { Database, Json } from '@/types/database';
 import { supabase } from '@/services/supabase';
 import { fetchWithOfflineCache } from '@/services/offline-cache';
+// DEV-BYPASS: remove before launch
+import { DEMO_CONFIG, DEMO_PICKUP_POINTS, getDemoNearestPoints } from '@/dev/auth-bypass';
+import { useSession } from '@/providers/SessionProvider';
 import type { MapCoordinate } from '@/features/map/types';
 import type { City } from './search-state';
 
@@ -19,8 +22,12 @@ function coordinateFromLocation(location: unknown): MapCoordinate | null {
 }
 
 export function useConfig() {
+  // DEV-BYPASS: remove before launch
+  const { fakeSession } = useSession();
   const [offline, setOffline] = useState(false);
   const query = useQuery({ queryKey: ['config'], staleTime: 5 * 60_000, queryFn: async () => {
+    // DEV-BYPASS: remove before launch
+    if (fakeSession) return DEMO_CONFIG;
     const database = supabase;
     if (!database) throw new Error('supabase_configuration');
     const result = await fetchWithOfflineCache('config', async () => {
@@ -35,8 +42,12 @@ export function useConfig() {
 }
 
 export function usePickupPoints() {
+  // DEV-BYPASS: remove before launch
+  const { fakeSession } = useSession();
   const [offline, setOffline] = useState(false);
   const query = useQuery({ queryKey: ['pickup-points'], staleTime: 5 * 60_000, queryFn: async ({ signal }) => {
+    // DEV-BYPASS: remove before launch
+    if (fakeSession) return DEMO_PICKUP_POINTS;
     const database = supabase;
     if (!database) throw new Error('supabase_configuration');
     const result = await fetchWithOfflineCache('pickup-points', async () => {
@@ -51,11 +62,15 @@ export function usePickupPoints() {
 }
 
 export function useNearestPoints(params: { origin: MapCoordinate | null; destinationCity: City | null; from: string; to: string; seats: number; enabled: boolean }) {
+  // DEV-BYPASS: remove before launch
+  const { fakeSession } = useSession();
   return useQuery({
     queryKey: ['nearest-points', params.origin?.latitude, params.origin?.longitude, params.destinationCity, params.from, params.to, params.seats],
-    enabled: params.enabled && Boolean(params.origin && params.destinationCity),
+    enabled: params.enabled && Boolean(params.origin && params.destinationCity) && Boolean(fakeSession || supabase),
     staleTime: 30_000,
     queryFn: async ({ signal }): Promise<NearestResult[]> => {
+      // DEV-BYPASS: remove before launch
+      if (fakeSession) return getDemoNearestPoints(params.destinationCity) as NearestResult[];
       if (!supabase || !params.origin || !params.destinationCity) throw new Error('search_not_ready');
       const { data, error } = await supabase.rpc('nearest_points', {
         p_lat: params.origin.latitude, p_lng: params.origin.longitude, p_destination_city: params.destinationCity,

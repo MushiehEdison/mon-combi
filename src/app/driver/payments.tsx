@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { AppText, Button, Card, Chip, EmptyState, ErrorState, Screen, SectionTitle, Skeleton } from '@/components/base';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { DetailTable } from '@/components/ui-kit';
 import { useDriverEarnings } from '@/features/payments/data';
 import { formatDate, formatMoney, formatTime } from '@/utils/format';
 import { useTheme } from '@/theme/provider';
@@ -26,20 +27,21 @@ export default function DriverPaymentsRoute() {
   if (query.isLoading) return <Screen style={styles.screen}><ScreenHeader title={t('driver.trips.payments.earningsTitle')} /><Skeleton height={110} /><Skeleton height={150} /></Screen>;
   if (query.isError || !query.data) return <Screen style={styles.screen}><ScreenHeader title={t('driver.trips.payments.earningsTitle')} /><ErrorState title={t('driver.trips.payments.loadError')} onRetry={() => void query.refetch()} /></Screen>;
   const { amount_due: amountDue, amount_paid: amountPaid, payments, payouts } = query.data;
+  const pendingPayout = payouts
+    .filter((payout) => payout.status === 'a_verser')
+    .reduce((total, payout) => total + payout.amount, 0);
 
   return <Screen style={styles.screen}>
     <ScrollView contentContainerStyle={styles.content}>
       <ScreenHeader title={t('driver.trips.payments.earningsTitle')} />
-      <View style={styles.summaryRow}>
-        <Card style={styles.summaryCard}>
-          <AppText variant="caption" style={{ color: colors.textMuted }}>{t('driver.trips.payments.due')}</AppText>
-          <AppText variant="title">{formatMoney(amountDue)}</AppText>
-        </Card>
-        <Card style={styles.summaryCard}>
-          <AppText variant="caption" style={{ color: colors.textMuted }}>{t('driver.trips.payments.paidOut')}</AppText>
-          <AppText variant="title">{formatMoney(amountPaid)}</AppText>
-        </Card>
-      </View>
+      <Card>
+        <SectionTitle>{t('driver.trips.payments.walletTitle')}</SectionTitle>
+        <DetailTable rows={[
+          [t('driver.trips.payments.availableBalance'), formatMoney(amountDue)],
+          [t('driver.trips.payments.pendingPayouts'), formatMoney(pendingPayout)],
+          [t('driver.trips.payments.paidOut'), formatMoney(amountPaid)],
+        ]} />
+      </Card>
       <View style={styles.filters}>
         {(['today', 'week', 'month'] as const).map(value => <Chip key={value} selected={period === value} onPress={() => setPeriod(value)}>{labels[value]}</Chip>)}
       </View>
@@ -57,9 +59,13 @@ export default function DriverPaymentsRoute() {
           <AppText>{t('driver.trips.payments.passenger', { name: payment.passenger_name })} · {t('requests.seatsCount', { count: payment.seats })}</AppText>
           <AppText>{t('driver.trips.payments.net', { amount: formatMoney(payment.net) })}</AppText>
           {expanded ? <>
-            <AppText>{t('driver.trips.payments.gross', { amount: formatMoney(payment.gross) })}</AppText>
-            <AppText>{t('driver.trips.payments.commission', { amount: formatMoney(payment.commission) })}</AppText>
-            {payment.payout_reference ? <AppText variant="caption">{payment.payout_reference}</AppText> : null}
+            <DetailTable rows={[
+              [t('driver.trips.payments.grossLabel'), formatMoney(payment.gross)],
+              [t('driver.trips.payments.commissionLabel'), formatMoney(payment.commission)],
+              [t('driver.trips.payments.netLabel'), formatMoney(payment.net)],
+              [t('driver.trips.payments.payoutStatus'), t(payment.payout_status === 'verse' ? 'driver.trips.payments.paid' : 'driver.trips.payments.toPay')],
+              ...(payment.payout_reference ? [[t('driver.trips.payments.reference'), payment.payout_reference] as const] : []),
+            ]} />
           </> : null}
           <Button variant="ghost" onPress={() => setExpandedPayment(expanded ? null : payment.payment_id)}>{t('driver.trips.payments.breakdown')}</Button>
         </Card>;
@@ -81,8 +87,6 @@ export default function DriverPaymentsRoute() {
 const styles = StyleSheet.create({
   screen: { padding: spacing.x4 },
   content: { gap: spacing.x4, paddingBottom: spacing.x8 },
-  summaryRow: { flexDirection: 'row', gap: spacing.x3 },
-  summaryCard: { flex: 1 },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.x2 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.x2 },
 });

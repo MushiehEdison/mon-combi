@@ -13,6 +13,9 @@ import { formatDate, formatMoney } from '@/utils/format';
 import { useTheme } from '@/theme/provider';
 import { spacing } from '@/theme/tokens';
 import type { PassengerPaymentDetails } from '@/types/database';
+// DEV-BYPASS: remove before launch
+import { getDemoPayment } from '@/dev/auth-bypass';
+import { useSession } from '@/providers/SessionProvider';
 
 type Receipt = Omit<PassengerPaymentDetails, 'boarding_code' | 'payer_phone'>;
 
@@ -20,13 +23,20 @@ export default function PaymentReceiptRoute() {
   const { id: paymentId, requestId } = useLocalSearchParams<{ id: string; requestId?: string }>();
   const { t } = useTranslation();
   const { colors } = useTheme();
+  // DEV-BYPASS: remove before launch
+  const { fakeSession } = useSession();
   const viewRef = useRef<ViewShotRef>(null);
   const [shareError, setShareError] = useState(false);
   const cached = usePassengerPaymentDetails(requestId, Boolean(requestId));
   const query = useQuery({
     queryKey: ['payment-receipt', paymentId],
-    enabled: Boolean(paymentId && supabase),
+    enabled: Boolean(paymentId && (fakeSession || supabase)),
     queryFn: async ({ signal }): Promise<Receipt | null> => {
+      // DEV-BYPASS: remove before launch
+      if (fakeSession) {
+        const payment = getDemoPayment();
+        return payment.payment_id === paymentId && payment.status === 'paye' ? payment : null;
+      }
       if (!supabase || !paymentId) throw new Error('supabase_configuration');
       const { data, error } = await supabase.rpc('get_my_payment_receipt', { p_payment_id: paymentId }).abortSignal(signal);
       if (error) {
@@ -73,11 +83,11 @@ export default function PaymentReceiptRoute() {
     }
   };
 
-  if (query.isLoading) return <Screen style={styles.screen}><ScreenHeader title={t('payment.receiptTitle')} /><Skeleton height={240} /></Screen>;
-  if (query.isError || !receipt) return <Screen style={styles.screen}><ScreenHeader title={t('payment.receiptTitle')} /><ErrorState title={t('payment.loadError')} onRetry={() => void query.refetch()} /></Screen>;
+  if (query.isLoading) return <Screen style={styles.screen}><ScreenHeader back title={t('payment.receiptTitle')} /><Skeleton height={240} /></Screen>;
+  if (query.isError || !receipt) return <Screen style={styles.screen}><ScreenHeader back title={t('payment.receiptTitle')} /><ErrorState title={t('payment.loadError')} onRetry={() => void query.refetch()} /></Screen>;
 
   return <Screen style={styles.screen}>
-    <ScreenHeader title={t('payment.receiptTitle')} />
+    <ScreenHeader back title={t('payment.receiptTitle')} />
     <ScrollView contentContainerStyle={styles.content}>
       <ViewShot ref={viewRef} options={{ format: 'png', quality: 0.95 }} style={styles.capture}>
         <Card style={[styles.receiptCard, { backgroundColor: colors.surface, shadowOpacity: 0 }]}>

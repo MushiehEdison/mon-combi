@@ -3,14 +3,20 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/services/supabase';
 import type { DriverEarnings, PassengerPaymentDetails, PaymentContext } from '@/types/database';
 import { useSession } from '@/providers/SessionProvider';
+// DEV-BYPASS: remove before launch
+import { DEMO_DRIVER_EARNINGS, getDemoPayment, getDemoPaymentContext } from '@/dev/auth-bypass';
 
 const paymentCacheKey = (requestId: string) => `mon-combi.payment-details.${requestId}`;
 
 export function usePaymentContext(requestId?: string) {
+  // DEV-BYPASS: remove before launch
+  const { fakeSession } = useSession();
   return useQuery({
     queryKey: ['payment-context', requestId],
-    enabled: Boolean(requestId && supabase),
+    enabled: Boolean(requestId && (fakeSession || supabase)),
     queryFn: async ({ signal }): Promise<PaymentContext | null> => {
+      // DEV-BYPASS: remove before launch
+      if (fakeSession) return getDemoPaymentContext();
       if (!supabase || !requestId) throw new Error('supabase_configuration');
       const { data, error } = await supabase.rpc('get_my_payment_context', { p_request_id: requestId }).abortSignal(signal);
       if (error) throw error;
@@ -40,11 +46,15 @@ export async function getCachedPaymentDetailsById(paymentId: string): Promise<Pa
 }
 
 export function usePassengerPaymentDetails(requestId?: string, enabled = true) {
+  // DEV-BYPASS: remove before launch
+  const { fakeSession } = useSession();
   return useQuery({
     queryKey: ['passenger-payment-details', requestId],
-    enabled: Boolean(enabled && requestId && supabase),
+    enabled: Boolean(enabled && requestId && (fakeSession || supabase)),
     staleTime: 30_000,
     queryFn: async ({ signal }): Promise<PassengerPaymentDetails | null> => {
+      // DEV-BYPASS: remove before launch
+      if (fakeSession) return getDemoPayment();
       if (!supabase || !requestId) throw new Error('supabase_configuration');
       const key = paymentCacheKey(requestId);
       const stored = await AsyncStorage.getItem(key);
@@ -74,11 +84,13 @@ export function usePassengerPaymentDetails(requestId?: string, enabled = true) {
 }
 
 export function useDriverEarnings(period: 'today' | 'week' | 'month' = 'month') {
-  const { user } = useSession();
+  const { user, fakeSession } = useSession();
   return useQuery({
-    queryKey: ['driver-earnings', user?.id, period],
-    enabled: Boolean(user && supabase),
+    queryKey: ['driver-earnings', user?.id ?? fakeSession?.profile.id, period],
+    enabled: Boolean(fakeSession || (user && supabase)),
     queryFn: async ({ signal }): Promise<DriverEarnings> => {
+      // DEV-BYPASS: remove before launch
+      if (fakeSession) return DEMO_DRIVER_EARNINGS;
       if (!supabase) throw new Error('supabase_configuration');
       const { data, error } = await supabase.rpc('get_driver_earnings', { p_period: period }).abortSignal(signal);
       if (error) throw error;

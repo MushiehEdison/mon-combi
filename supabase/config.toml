@@ -57,3 +57,7 @@ verify_jwt = true
 
 [functions.payment_webhook]
 verify_jwt = false
+
+
+[experimental]
+stack = true

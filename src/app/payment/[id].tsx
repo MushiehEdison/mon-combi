@@ -3,7 +3,8 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { AppText, Button, Card, Chip, ErrorState, Screen, SectionTitle, Skeleton, TextField } from '@/components/base';
+import { AppText, Button, Card, Chip, ErrorState, Screen, SectionTitle, Skeleton } from '@/components/base';
+import { CameroonPhoneField } from '@/components/CameroonPhoneField';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { supabase } from '@/services/supabase';
 import { usePaymentContext, usePassengerPaymentDetails } from '@/features/payments/data';
@@ -12,6 +13,9 @@ import { formatDate, formatMoney, formatTime } from '@/utils/format';
 import { useTheme } from '@/theme/provider';
 import { spacing } from '@/theme/tokens';
 import type { PaymentMethod, PaymentStatus } from '@/types/database';
+// DEV-BYPASS: remove before launch
+import { getDemoPayment, simulateDemoPayment } from '@/dev/auth-bypass';
+import { useSession } from '@/providers/SessionProvider';
 
 type PaymentState = { status: PaymentStatus; createdAt: string; expiresAt: string; providerReference: string | null };
 type PaymentInitiation = { paymentId: string; status: PaymentStatus; amount: number; instructions: string };
@@ -20,6 +24,8 @@ export default function PassengerPaymentRoute() {
   const { id: requestId } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation();
   const { colors } = useTheme();
+  // DEV-BYPASS: remove before launch
+  const { fakeSession } = useSession();
   const client = useQueryClient();
   const context = usePaymentContext(requestId);
   const details = usePassengerPaymentDetails(requestId);
@@ -42,9 +48,11 @@ export default function PassengerPaymentRoute() {
   );
   const paymentState = useQuery({
     queryKey: ['payment-state', activePaymentId],
-    enabled: Boolean(activePaymentId && supabase),
+    enabled: Boolean(activePaymentId && (fakeSession || supabase)),
     refetchInterval: query => query.state.data?.status === 'en_attente' ? 5000 : false,
     queryFn: async (): Promise<PaymentState> => {
+      // DEV-BYPASS: remove before launch
+      if (fakeSession) return { status: getDemoPayment().status, createdAt: getDemoPayment().created_at, expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(), providerReference: 'SIMULE' };
       if (!supabase || !activePaymentId || !requestId) throw new Error('supabase_configuration');
       const { data, error: invokeError } = await supabase.functions.invoke('payment-session', {
         body: { action: 'status', payment_id: activePaymentId },
@@ -63,6 +71,8 @@ export default function PassengerPaymentRoute() {
 
   useEffect(() => {
     if (!activePaymentId || !requestId || paymentState.data?.status !== 'en_attente' || instructions) return;
+    // DEV-BYPASS: remove before launch
+    if (fakeSession) return;
     let active = true;
     void supabase?.functions.invoke('payment-session', {
       body: { action: 'instructions', payment_id: activePaymentId, request_id: requestId },
@@ -74,7 +84,7 @@ export default function PassengerPaymentRoute() {
       if (active) setInstructions(t('payment.instructionsOffline'));
     });
     return () => { active = false; };
-  }, [activePaymentId, requestId, paymentState.data?.status, instructions, t]);
+  }, [activePaymentId, requestId, paymentState.data?.status, instructions, t, fakeSession]);
 
   useEffect(() => {
     if (paymentState.data?.status !== 'paye') return;
@@ -96,6 +106,23 @@ export default function PassengerPaymentRoute() {
   const remainingText = `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`;
 
   const initiatePayment = async () => {
+    // DEV-BYPASS: remove before launch
+    if (fakeSession) {
+      if (!requestId || !context.data?.payment_eligible || !normalizeCameroonPhone(phone)) {
+        setErrorKey('payment.phoneError');
+        return;
+      }
+      setBusy(true);
+      setErrorKey('');
+      simulateDemoPayment();
+      setPaymentId(getDemoPayment().payment_id);
+      setDismissedPaymentId(null);
+      setInstructions('Paiement simulé — aucune transaction réelle.');
+      setConfirming(false);
+      await client.invalidateQueries({ queryKey: ['passenger-payment-details', requestId] });
+      setBusy(false);
+      return;
+    }
     if (!supabase || !requestId || !context.data?.payment_eligible) return;
     const normalizedPhone = normalizeCameroonPhone(phone);
     if (!normalizedPhone) { setErrorKey('payment.phoneError'); return; }
@@ -129,6 +156,15 @@ export default function PassengerPaymentRoute() {
   };
 
   const cancelPayment = async () => {
+    // DEV-BYPASS: remove before launch
+    if (fakeSession) {
+      setPaymentId(null);
+      setDismissedPaymentId(getDemoPayment().payment_id);
+      setInstructions('');
+      setCancelled(true);
+      setBusy(false);
+      return;
+    }
     if (!supabase || !activePaymentId) return;
     setBusy(true);
     setErrorKey('');
@@ -143,16 +179,20 @@ export default function PassengerPaymentRoute() {
     await client.invalidateQueries({ queryKey: ['passenger-payment-details', requestId] });
   };
 
-  if (context.isLoading) return <Screen style={styles.screen}><ScreenHeader title={t('payment.title')} /><Skeleton height={180} /><Skeleton height={120} /></Screen>;
-  if (context.isError || !context.data) return <Screen style={styles.screen}><ScreenHeader title={t('payment.title')} /><ErrorState title={t('payment.loadError')} onRetry={() => void context.refetch()} /></Screen>;
+  if (context.isLoading) return <Screen style={styles.screen}><ScreenHeader back title={t('payment.title')} /><Skeleton height={180} /><Skeleton height={120} /></Screen>;
+  if (context.isError || !context.data) return <Screen style={styles.screen}><ScreenHeader back title={t('payment.title')} /><ErrorState title={t('payment.loadError')} onRetry={() => void context.refetch()} /></Screen>;
   const trip = context.data;
   const status = paymentState.data?.status ?? details.data?.status;
   const isPending = Boolean(activePaymentId && status === 'en_attente');
   const failed = status === 'echoue';
   const refunded = status === 'rembourse';
+  // DEV-BYPASS: remove before launch
+  const paymentInstructions = fakeSession
+    ? 'Paiement de démonstration — aucune transaction réelle ne sera effectuée.'
+    : instructions;
 
   return <Screen style={styles.screen}>
-    <ScreenHeader title={t('payment.title')} />
+    <ScreenHeader back title={t('payment.title')} />
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Card>
         <SectionTitle>{t('payment.summary')}</SectionTitle>
@@ -170,7 +210,7 @@ export default function PassengerPaymentRoute() {
         <Card>
           <SectionTitle>{t('payment.waiting')}</SectionTitle>
           <AppText>{t('payment.expiresIn', { time: remainingText })}</AppText>
-          {instructions ? <AppText>{instructions}</AppText> : <AppText>{t('payment.instructionsLoading')}</AppText>}
+          {paymentInstructions ? <AppText>{paymentInstructions}</AppText> : <AppText>{t('payment.instructionsLoading')}</AppText>}
           {paymentState.isError ? <><AppText accessibilityRole="alert" style={{ color: colors.error }}>{t('payment.statusError')}</AppText><Button variant="secondary" onPress={() => void paymentState.refetch()}>{t('common.réessayer')}</Button></> : null}
           <Button variant="secondary" loading={busy} onPress={() => void cancelPayment()}>{t('payment.cancel')}</Button>
         </Card>
@@ -184,7 +224,7 @@ export default function PassengerPaymentRoute() {
               <Chip selected={method === 'mtn_momo'} onPress={() => setMethod('mtn_momo')}>{t('payment.mtn')}</Chip>
               <Chip selected={method === 'orange_money'} onPress={() => setMethod('orange_money')}>{t('payment.orange')}</Chip>
             </View>
-            <TextField label={t('payment.phone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder={t('payment.phoneHint')} error={phoneError ? t('payment.phoneError') : undefined} />
+            <CameroonPhoneField label={t('payment.phone')} value={phone} onChangeText={setPhone} placeholder={t('payment.phonePlaceholder')} error={phoneError ? t('payment.phoneError') : undefined} />
             <Button disabled={!normalizeCameroonPhone(phone)} onPress={() => { setErrorKey(''); setConfirming(true); }}>{t('payment.continue')}</Button>
           </> : <>
             <SectionTitle>{t('payment.confirmTitle')}</SectionTitle>

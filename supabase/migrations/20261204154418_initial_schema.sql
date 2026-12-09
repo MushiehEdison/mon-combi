@@ -597,7 +597,6 @@ alter table public.driver_locations enable row level security;
 alter table public.notifications enable row level security;
 alter table public.push_tokens enable row level security;
 alter table public.config enable row level security;
-alter table storage.objects enable row level security;
 
 create policy profiles_select_self_or_admin on public.profiles for select to authenticated
   using (id = (select auth.uid()) or (select public.is_admin()));

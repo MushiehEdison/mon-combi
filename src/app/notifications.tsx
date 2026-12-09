@@ -41,7 +41,7 @@ export default function NotificationsRoute() {
         contentContainerStyle={styles.content}
         ListHeaderComponent={
           <>
-            <ScreenHeader title={t('notifications.title')} />
+            <ScreenHeader back title={t('notifications.title')} />
             {openError ? <AppText accessibilityRole="alert" style={{ color: colors.error }}>{t('notifications.markReadError')}</AppText> : null}
             {query.isLoading ? <><Skeleton height={90} /><Skeleton height={90} /></> : null}
             {query.isError ? <ErrorState title={t('notifications.error')} onRetry={() => void query.refetch()} /> : null}

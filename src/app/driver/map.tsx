@@ -1,2 +1,2 @@
-import { TripOperations } from '@/features/driver/TripOperations';
-export default function DriverMapRoute() { return <TripOperations />; }
+import { DriverMapExperience } from '@/features/driver/DriverMapExperience';
+export default function DriverMapRoute() { return <DriverMapExperience />; }

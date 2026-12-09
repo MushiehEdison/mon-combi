@@ -11,11 +11,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4.2.2
+      - run: node scripts/check-no-dev-bypass.mjs
       - uses: actions/setup-node@v4.4.0
         with:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run check:i18n
       - run: npx tsc --noEmit
       - run: npm run lint
       - run: npm test
