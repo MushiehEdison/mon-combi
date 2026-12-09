@@ -25,6 +25,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    environment: "mon combi"
     steps:
       - name: Verify Expo authentication
         env:

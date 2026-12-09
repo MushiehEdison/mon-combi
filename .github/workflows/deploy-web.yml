@@ -19,6 +19,7 @@ jobs:
     outputs:
       external_target: ${{ steps.target.outputs.enabled }}
     runs-on: ubuntu-latest
+    environment: "mon combi"
     steps:
       - uses: actions/checkout@v4.2.2
       - id: target
