@@ -10,7 +10,6 @@ import { ICON_STROKE, Segmented } from '@/components/ui-kit';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useActiveRole, type ActiveRole } from '@/features/auth/active-role';
 import { useSession } from '@/providers/SessionProvider';
-import { usePendingAuth } from '@/features/auth/pending-auth';
 import { supabase } from '@/services/supabase';
 import { useTheme } from '@/theme/provider';
 import { componentSizes, lineWidth, radius, spacing, type ThemeMode } from '@/theme/tokens';
@@ -33,7 +32,7 @@ export function AccountSettings({role}:{role:ActiveRole}){
  // DEV-BYPASS: remove before launch
  const switchRole=async()=>{if(!profile)return;if(fakeSession){switchDevBypassRole(nextRole);setRole(nextRole);router.replace(nextRole==='driver'?'/driver':'/passenger');return;}if(nextRole==='driver'&&!profile.is_driver){if(!supabase)return;setBusy(true);const{error}=await supabase.rpc('become_driver');setBusy(false);if(error){setMessage(t('auth.errors.driver'));return;}await refreshProfile();}if(nextRole==='passenger'&&!profile.is_passenger)return;setRole(nextRole);router.replace(nextRole==='driver'?'/driver':'/passenger');};
  // DEV-BYPASS: remove before launch
- const logout=async()=>{const wasFake=Boolean(fakeSession);await signOut();usePendingAuth.getState().clear();queryClient.clear();router.replace(wasFake?'/auth/login':'/splash');};
+ const logout=async()=>{const wasFake=Boolean(fakeSession);await signOut();queryClient.clear();router.replace(wasFake?'/auth/login':'/splash');};
 
  const initial=(profile?.full_name?.trim()||'M').charAt(0).toUpperCase();
  return <Screen style={styles.screen}><ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>

@@ -11,7 +11,6 @@ import '@/services/live-tracking';
 import { ThemeProvider, useTheme } from '@/theme/provider';
 import { SessionLoadingScreen, SessionProvider, useSession } from '@/providers/SessionProvider';
 import { useActiveRole } from '@/features/auth/active-role';
-import { usePendingAuth } from '@/features/auth/pending-auth';
 import * as Notifications from 'expo-notifications';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { AppUpdateNotices } from '@/components/updates/AppUpdateNotices';
@@ -30,7 +29,6 @@ void SplashScreen.preventAutoHideAsync();
 function NavigationGate() {
   const { session, profile, fakeSession, loading, sessionExpired } = useSession();
   const { activeRole, hydrated } = useActiveRole();
-  const pendingAuth = usePendingAuth((state) => state.pending);
   const router = useRouter(); const segments = useSegments(); const navigationState = useRootNavigationState();
   const didGate = useRef(false);
   useEffect(() => {
@@ -54,7 +52,6 @@ function NavigationGate() {
     }
     if (fakeSession) return;
     if (session && ['search', 'request', 'request-report', 'notifications', 'payment', 'settings'].includes(String(group))) return;
-    if (session && String(group) === 'auth' && pendingAuth) return;
     if (session && profile) {
       didGate.current = true;
       const role = activeRole === 'driver' && profile.is_driver ? 'driver' : profile.is_passenger ? 'passenger' : profile.is_driver ? 'driver' : null;
@@ -64,7 +61,7 @@ function NavigationGate() {
     else if (sessionExpired) router.replace('/auth/login' as Href);
     else if (String(group) !== 'auth' && group !== 'role' && group !== '(intro)' && group !== 'splash' && !String(group ?? '').startsWith('intro')) router.replace('/splash');
     didGate.current = false;
-  }, [session, profile, fakeSession, loading, hydrated, activeRole, sessionExpired, navigationState?.key, segments, router, pendingAuth]);
+  }, [session, profile, fakeSession, loading, hydrated, activeRole, sessionExpired, navigationState?.key, segments, router]);
   return null;
 }
 function NavigationFrame() {

@@ -1,13 +1,13 @@
 export type AuthErrorKey =
   | 'connection'
-  | 'phoneProviderDisabled'
   | 'anonymousProviderDisabled'
   | 'invalidPhone'
   | 'attempts'
   | 'signupDisabled'
   | 'invalidApiKey'
-  | 'expired'
-  | 'incorrect'
+  | 'invalidCredentials'
+  | 'userAlreadyExists'
+  | 'weakPassword'
   | 'generic';
 
 type AuthErrorDetails = {
@@ -69,18 +69,29 @@ export function getAuthErrorKey(error: unknown): AuthErrorKey {
     return 'anonymousProviderDisabled';
   }
   if (
-    normalizedCode === 'phone_provider_disabled' ||
-    normalizedCode === 'sms_send_failed' ||
-    normalizedCode === 'provider_disabled' ||
-    /phone.{0,30}(?:disabled|not enabled)|(?:disabled|not enabled).{0,30}phone|unsupported provider.{0,20}phone|sms provider.{0,20}(?:disabled|not configured)/i.test(normalizedMessage)
-  ) {
-    return 'phoneProviderDisabled';
-  }
-  if (
     normalizedCode === 'signup_disabled' ||
     /sign.?ups?.{0,30}(?:not allowed|disabled)|(?:not allowed|disabled).{0,30}sign.?ups?/i.test(normalizedMessage)
   ) {
     return 'signupDisabled';
+  }
+  if (
+    normalizedCode === 'invalid_credentials' ||
+    normalizedCode === 'invalid_login_credentials' ||
+    /invalid credentials|incorrect (?:phone|password)|wrong password/i.test(normalizedMessage)
+  ) {
+    return 'invalidCredentials';
+  }
+  if (
+    normalizedCode === 'user_already_exists' ||
+    /user already exists|phone number already (?:registered|in use)/i.test(normalizedMessage)
+  ) {
+    return 'userAlreadyExists';
+  }
+  if (
+    normalizedCode === 'weak_password' ||
+    /weak password|password.{0,30}(?:too short|minimum|at least 5)/i.test(normalizedMessage)
+  ) {
+    return 'weakPassword';
   }
   if (
     normalizedCode === 'invalid_api_key' ||
@@ -96,20 +107,6 @@ export function getAuthErrorKey(error: unknown): AuthErrorKey {
     /phone.{0,30}(?:invalid|format|e\.164)|(?:invalid|format).{0,30}phone/i.test(normalizedMessage)
   ) {
     return 'invalidPhone';
-  }
-  if (
-    normalizedCode === 'otp_expired' ||
-    normalizedCode === 'token_expired' ||
-    /(?:otp|token|code).{0,30}expired|expired.{0,30}(?:otp|token|code)/i.test(normalizedMessage)
-  ) {
-    return 'expired';
-  }
-  if (
-    normalizedCode === 'invalid_otp' ||
-    normalizedCode === 'otp_invalid' ||
-    /(?:invalid|incorrect).{0,30}(?:otp|token|code)|(?:otp|token|code).{0,30}(?:invalid|incorrect)/i.test(normalizedMessage)
-  ) {
-    return 'incorrect';
   }
   return 'generic';
 }

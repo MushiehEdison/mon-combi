@@ -28,10 +28,13 @@ site_url = "http://localhost:8081"
 additional_redirect_urls = ["http://localhost:8081"]
 jwt_expiry = 3600
 enable_signup = true
+minimum_password_length = 5
+password_requirements = ""
 
 # Local-only phone auth setup for development. These placeholders are never used by the app.
 [auth.sms]
 max_frequency = "60s"
+enable_confirmations = false
 
 [auth.sms.twilio]
 enabled = true

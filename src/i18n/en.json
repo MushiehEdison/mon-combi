@@ -1,1 +1,56 @@
-{}
+{
+  "auth": {
+    "configError": "Sign-in is not configured. Check the Supabase environment settings.",
+    "password": {
+      "label": "Password",
+      "placeholder": "Enter your password",
+      "confirmLabel": "Confirm password",
+      "confirmPlaceholder": "Enter your password again",
+      "show": "Show password",
+      "hide": "Hide password",
+      "minimum": "At least 5 characters",
+      "mismatch": "Passwords do not match."
+    },
+    "signup": {
+      "title": "Create an account",
+      "body": "Create your account with your phone number and a password.",
+      "name": "Full name",
+      "phone": "Phone",
+      "email": "Email (optional)",
+      "consentLabel": "Accept the terms and privacy policy",
+      "agree": "I agree to the",
+      "and": "and the",
+      "submit": "Create my account",
+      "validation": "Check your name, phone number, and consent.",
+      "emailError": "Enter a valid email address.",
+      "phonePlaceholder": "6 12 34 56 78"
+    },
+    "login": {
+      "title": "Sign in",
+      "body": "Sign in with your phone number and password.",
+      "submit": "Sign in",
+      "signupLink": "Create an account",
+      "existing": "I already have an account",
+      "phone": "Phone",
+      "phonePlaceholder": "6 12 34 56 78",
+      "forgotPassword": "Forgot your password?",
+      "contactSupport": "Contact support"
+    },
+    "errors": {
+      "phone": "Enter a valid phone number.",
+      "invalidPhone": "Invalid phone number.",
+      "attempts": "Too many attempts. Try again in a few minutes.",
+      "connection": "No connection. Check your network and try again.",
+      "anonymousProviderDisabled": "This sign-in method is unavailable.",
+      "invalidApiKey": "Sign-in is not configured correctly.",
+      "signupDisabled": "Sign-ups are closed.",
+      "invalidCredentials": "Incorrect phone number or password.",
+      "userAlreadyExists": "An account already exists with this phone number.",
+      "weakPassword": "Password must contain at least 5 characters.",
+      "passwordRequired": "Enter your password.",
+      "generic": "Something went wrong. Please try again.",
+      "driver": "Could not enable the driver account. Please try again.",
+      "sessionExpired": "Your session expired. Please sign in again."
+    }
+  }
+}

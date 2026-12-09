@@ -167,44 +167,53 @@
   },
   "auth": {
     "configError": "La connexion n’est pas configurée. Vérifiez les variables Supabase dans l’environnement.",
+    "password": {
+      "label": "Mot de passe",
+      "placeholder": "Saisissez votre mot de passe",
+      "confirmLabel": "Confirmer le mot de passe",
+      "confirmPlaceholder": "Saisissez à nouveau votre mot de passe",
+      "show": "Afficher le mot de passe",
+      "hide": "Masquer le mot de passe",
+      "minimum": "5 caractères minimum",
+      "mismatch": "Les mots de passe ne correspondent pas."
+    },
     "signup": {
       "title": "Créer un compte",
+      "body": "Créez votre compte avec votre numéro de téléphone et un mot de passe.",
       "name": "Prénom et nom",
       "phone": "Téléphone",
       "email": "E-mail (facultatif)",
       "consentLabel": "Accepter les conditions et la politique de confidentialité",
       "agree": "J’accepte les",
       "and": "et la",
-      "submit": "Recevoir mon code",
+      "submit": "Créer mon compte",
       "validation": "Vérifiez votre nom, votre numéro et votre consentement.",
       "emailError": "Saisissez une adresse e-mail valide.",
       "phonePlaceholder": "6 12 34 56 78"
     },
     "login": {
       "title": "Connexion",
-      "body": "Entrez votre numéro pour recevoir un code par SMS.",
-      "submit": "Recevoir mon code",
+      "body": "Connectez-vous avec votre numéro de téléphone et votre mot de passe.",
+      "submit": "Se connecter",
       "signupLink": "Créer un compte",
       "existing": "J’ai déjà un compte",
-      "phonePlaceholder": "6 12 34 56 78"
-    },
-    "code": {
-      "title": "Vérification",
-      "subtitle": "Saisissez le code à 6 chiffres reçu par SMS.",
-      "digitLabel": "Chiffre {{number}} du code",
-      "verify": "Vérifier le code",
-      "resend": "Renvoyer le code",
-      "resendTimer": "Renvoyer dans {{seconds}} s"
+      "phone": "Téléphone",
+      "phonePlaceholder": "6 12 34 56 78",
+      "forgotPassword": "Mot de passe oublié ?",
+      "contactSupport": "Contactez le support"
     },
     "errors": {
       "phone": "Entrez un numéro camerounais valide de 9 chiffres commençant par 6.",
       "invalidPhone": "Numéro invalide.",
-      "incorrect": "Code incorrect. Vérifiez le code et réessayez.",
-      "expired": "Ce code a expiré. Demandez-en un nouveau.",
       "attempts": "Trop de tentatives. Réessayez dans quelques minutes.",
       "connection": "Pas de connexion. Vérifiez votre réseau et réessayez.",
-      "phoneProviderDisabled": "La connexion par téléphone n’est pas disponible pour le moment. Réessayez plus tard.",
+      "anonymousProviderDisabled": "Cette méthode de connexion n’est pas disponible.",
+      "invalidApiKey": "La connexion n’est pas configurée correctement.",
       "signupDisabled": "Les inscriptions sont fermées.",
+      "invalidCredentials": "Numéro de téléphone ou mot de passe incorrect.",
+      "userAlreadyExists": "Un compte existe déjà avec ce numéro de téléphone.",
+      "weakPassword": "Le mot de passe doit contenir au moins 5 caractères.",
+      "passwordRequired": "Saisissez votre mot de passe.",
       "generic": "Une erreur est survenue. Réessayez.",
       "driver": "Impossible d’activer le compte conducteur. Réessayez.",
       "sessionExpired": "Votre session a expiré. Connectez-vous à nouveau."
