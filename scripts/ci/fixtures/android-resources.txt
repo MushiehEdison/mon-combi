@@ -1,0 +1,3 @@
+resource 0x7f120077 com.moncombi.app:string/expo_runtime_version
+  config (default):
+    (string8) "1.0.1"

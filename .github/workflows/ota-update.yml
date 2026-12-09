@@ -43,6 +43,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Resolve Expo Updates channel
+        env:
+          EXPO_UPDATES_CHANNEL: ${{ vars.EXPO_UPDATES_CHANNEL }}
+        run: node scripts/ci/expo-updates-channel.cjs >> "$GITHUB_ENV"
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm run lint
@@ -56,7 +60,6 @@ jobs:
       - name: Publish update
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-          EXPO_UPDATES_CHANNEL: production
           EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
           EXPO_PUBLIC_MAPTILER_KEY: ${{ secrets.EXPO_PUBLIC_MAPTILER_KEY }}
@@ -65,4 +68,5 @@ jobs:
           set -eu
           runtime_version="$(node -p "require('./app.json').expo.version")"
           echo "Expo Update publish runtime version: ${runtime_version}" >> "$GITHUB_STEP_SUMMARY"
-          npx eas-cli@latest update --channel production --message "$UPDATE_MESSAGE" --non-interactive
+          echo "Expo Update channel: ${EXPO_UPDATES_CHANNEL}" >> "$GITHUB_STEP_SUMMARY"
+          npx eas-cli@latest update --channel "$EXPO_UPDATES_CHANNEL" --message "$UPDATE_MESSAGE" --non-interactive

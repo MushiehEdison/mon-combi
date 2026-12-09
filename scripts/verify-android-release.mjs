@@ -1,10 +1,18 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+  extractExpoChannelName,
+  parseAaptManifestMetadata,
+  parseApkanalyzerManifestMetadata,
+} from './ci/android-manifest.mjs';
+import { resolveStringResource } from './ci/android-resources.mjs';
+import expoUpdatesChannel from './ci/expo-updates-channel.cjs';
 
 const apkPath = process.argv[2] ?? '';
 const expectedVersion = process.env.APP_VERSION ?? '';
 const expectedVersionCode = process.env.EXPECTED_VERSION_CODE ?? '';
+const expectedChannel = expoUpdatesChannel.resolveExpoUpdatesChannel();
 const androidHome = process.env.ANDROID_HOME ?? '';
 const javaHome = process.env.JAVA_HOME ?? '';
 const allowUnverifiedRuntime = process.env.ALLOW_UNVERIFIED_RUNTIME === 'true';
@@ -58,118 +66,6 @@ function parseApkFingerprint(result) {
     const rawDigest = line.slice(marker.index + marker[0].length).match(/^[0-9a-fA-F:\s-]+/)?.[0] ?? '';
     const fingerprint = normalizeFingerprint(rawDigest);
     if (/^[0-9a-f]{64}$/.test(fingerprint)) return fingerprint;
-  }
-  return '';
-}
-
-function parseQuotedString(raw) {
-  const quote = raw[0];
-  if (quote !== '"' && quote !== "'") return '';
-
-  let value = '';
-  let escaped = false;
-  for (let index = 1; index < raw.length; index += 1) {
-    const character = raw[index];
-    if (escaped) {
-      value += character;
-      escaped = false;
-    } else if (character === '\\') {
-      escaped = true;
-    } else if (character === quote) {
-      return value;
-    } else {
-      value += character;
-    }
-  }
-  return '';
-}
-
-function parseXmlAttribute(line, attribute) {
-  const raw = line.match(new RegExp(`\\bandroid:${attribute}\\b[^=]*=\\s*(.*)$`))?.[1]?.trim() ?? '';
-  if (raw.startsWith('"') || raw.startsWith("'")) return parseQuotedString(raw);
-  return raw.split(/[\s(]/, 1)[0] ?? '';
-}
-
-function parseAaptManifestMetadata(manifestRows) {
-  const metadata = new Map();
-  const blocks = [];
-  for (let index = 0; index < manifestRows.length; index += 1) {
-    const element = manifestRows[index].match(/^(\s*)E:\s*meta-data\b/);
-    if (!element) continue;
-
-    const elementIndent = element[1].length;
-    let end = index + 1;
-    while (end < manifestRows.length) {
-      const nextElement = manifestRows[end].match(/^(\s*)E:/);
-      if (nextElement && nextElement[1].length <= elementIndent) break;
-      end += 1;
-    }
-
-    const block = manifestRows.slice(index, end);
-    const rows = block.slice(1);
-    const nameRow = rows.find((line) => line.includes('android:name'));
-    const name = parseXmlAttribute(nameRow ?? '', 'name');
-    const valueRow = rows.find((line) => line.includes('android:value'));
-    if (name) metadata.set(name, parseXmlAttribute(valueRow ?? '', 'value'));
-    blocks.push({ name, lines: block });
-  }
-  return { metadata, blocks };
-}
-
-function decodeXmlAttribute(value) {
-  return value.replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (entity, code) => {
-    if (code[0] !== '#') {
-      return {
-        amp: '&',
-        lt: '<',
-        gt: '>',
-        quot: '"',
-        apos: "'",
-      }[code.toLowerCase()] ?? entity;
-    }
-    const numeric = code[1].toLowerCase() === 'x'
-      ? Number.parseInt(code.slice(2), 16)
-      : Number.parseInt(code.slice(1), 10);
-    return Number.isInteger(numeric) && numeric >= 0 && numeric <= 0x10ffff
-      ? String.fromCodePoint(numeric)
-      : entity;
-  });
-}
-
-function parseApkanalyzerManifestMetadata(manifestXml) {
-  const metadata = new Map();
-  const blocks = [];
-  for (const element of manifestXml.matchAll(/<meta-data\b([^>]*)\/?>/gi)) {
-    const attributes = element[1];
-    const name = attributes.match(/\bandroid:name\s*=\s*(["'])(.*?)\1/i)?.[2] ?? '';
-    const value = attributes.match(/\bandroid:value\s*=\s*(["'])(.*?)\1/i)?.[2] ?? '';
-    const decodedName = decodeXmlAttribute(name);
-    if (decodedName) metadata.set(decodedName, decodeXmlAttribute(value));
-    blocks.push({ name: decodedName, lines: element[0].split(/\r?\n/) });
-  }
-  return { metadata, blocks };
-}
-
-function resolveStringResource(reference, resourcesRows) {
-  const resourceName = reference.match(/^@(?:\+)?(?:(?:[\w.]+):)?string\/([\w.]+)/i)?.[1] ?? '';
-  const resourceId = reference.match(/^@?(0x[0-9a-f]+)/i)?.[1] ?? '';
-  if (!resourceName && !resourceId) return '';
-
-  const resourceHeader = resourcesRows.findIndex((line) => (
-    (resourceId && new RegExp(`\\bresource\\s+${resourceId}\\b`, 'i').test(line))
-    || (resourceName && new RegExp(`(?:^|[\\s:])string/${resourceName}\\b`, 'i').test(line))
-  ));
-  if (resourceHeader < 0) return '';
-
-  const section = [];
-  for (let index = resourceHeader; index < resourcesRows.length; index += 1) {
-    if (index > resourceHeader && /^\s*resource\s+/i.test(resourcesRows[index])) break;
-    section.push(resourcesRows[index]);
-  }
-  for (const line of section) {
-    const stringValue = line.match(/\(string(?:8)?\)\s*(.*)$/i)?.[1] ?? '';
-    const quotedValue = parseQuotedString(stringValue);
-    if (quotedValue) return quotedValue;
   }
   return '';
 }
@@ -289,7 +185,7 @@ const aapt2ManifestResult = runTool(aapt2, [
 ]);
 if (aapt2ManifestResult.status === 0) {
   manifestDumpSucceeded = true;
-  const parsedManifest = parseAaptManifestMetadata(aapt2ManifestResult.stdout.split(/\r?\n/));
+  const parsedManifest = parseAaptManifestMetadata(aapt2ManifestResult.stdout);
   mergeManifestMetadata(parsedManifest.metadata);
   manifestMetadataBlocks.push(...parsedManifest.blocks);
 } else {
@@ -300,7 +196,7 @@ if (!manifestMetadata.get(runtimeMetadataName)) {
   const aaptManifestResult = runTool(aapt, ['dump', 'xmltree', apkPath, 'AndroidManifest.xml']);
   if (aaptManifestResult.status === 0) {
     manifestDumpSucceeded = true;
-    const parsedManifest = parseAaptManifestMetadata(aaptManifestResult.stdout.split(/\r?\n/));
+    const parsedManifest = parseAaptManifestMetadata(aaptManifestResult.stdout);
     mergeManifestMetadata(parsedManifest.metadata);
     manifestMetadataBlocks.push(...parsedManifest.blocks);
   } else {
@@ -328,7 +224,7 @@ const referencedMetadata = [
   const value = manifestMetadata.get(name) ?? '';
   return value.startsWith('@') || /^0x[0-9a-f]+$/i.test(value);
 });
-let resourceRows = [];
+let resourcesDump = '';
 if (referencedMetadata.length) {
   let resourcesResult = runTool(aapt2, ['dump', 'resources', apkPath]);
   if (resourcesResult.status !== 0) {
@@ -336,7 +232,7 @@ if (referencedMetadata.length) {
     resourcesResult = runTool(aapt, ['dump', 'resources', apkPath]);
   }
   if (resourcesResult.status === 0) {
-    resourceRows = resourcesResult.stdout.split(/\r?\n/);
+    resourcesDump = resourcesResult.stdout;
   } else {
     reportToolFailure('aapt resource dump', resourcesResult);
   }
@@ -346,14 +242,13 @@ function readMetadataValue(name) {
   const value = manifestMetadata.get(name) ?? '';
   if (!value) return '';
   if (!value.startsWith('@') && !/^0x[0-9a-f]+$/i.test(value)) return value;
-  return resolveStringResource(value, resourceRows);
+  return resolveStringResource(value, resourcesDump);
 }
 
 const embeddedRuntimeVersion = readMetadataValue(runtimeMetadataName);
 const updateUrl = readMetadataValue(updateUrlMetadataName);
 const requestHeaders = readMetadataValue(requestHeadersMetadataName);
-const normalizedRequestHeaders = requestHeaders.replace(/\\(["'])/g, '$1');
-const channelName = normalizedRequestHeaders.match(/["']expo-channel-name["']\s*:\s*["']([^"']+)["']/i)?.[1] ?? '';
+const channelName = extractExpoChannelName(requestHeaders);
 const runtimeMetadataPresent = manifestMetadata.has(runtimeMetadataName);
 let runtimeDetails;
 if (!runtimeMetadataPresent && manifestDumpSucceeded) {
@@ -388,6 +283,11 @@ record(
   Boolean(embeddedRuntimeVersion) && embeddedRuntimeVersion === expectedVersion,
   runtimeDetails,
   { warningOnFailure: allowUnverifiedRuntime },
+);
+record(
+  'APK Expo Updates channel',
+  Boolean(channelName) && channelName === expectedChannel,
+  `actual=${channelName || '<unavailable>'}; expected=${expectedChannel}`,
 );
 
 if (process.env.GITHUB_STEP_SUMMARY) {

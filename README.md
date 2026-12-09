@@ -32,6 +32,10 @@ npm run lint
 npm test
 ```
 
+## Vérifier avant de pousser
+
+Lancer `npm run ci:check` pour vérifier la syntaxe et les clés dupliquées des workflows GitHub Actions, exécuter les tests des parseurs CI, puis le contrôle TypeScript et les clés i18n. `npm run ci:lint` permet de vérifier uniquement les workflows.
+
 Le compte de démonstration OTP local est configuré dans `supabase/config.toml` et ne doit pas être activé en production. Les trajets de démonstration sont uniquement dans [`supabase/dev/demo_trips.sql`](./supabase/dev/demo_trips.sql), jamais dans les données initiales de production. Pour activer le mode test local, ajoutez `EXPO_PUBLIC_DEV_BYPASS_AUTH=true` à votre `.env`; ne définissez jamais cette variable pour la production ou la prévisualisation.
 
 ## Architecture

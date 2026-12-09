@@ -83,7 +83,9 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "test": "vitest run",
-    "check:i18n": "node scripts/check-i18n.mjs"
+    "check:i18n": "node scripts/check-i18n.mjs",
+    "ci:lint": "node scripts/ci/lint-workflows.mjs",
+    "ci:check": "npm run ci:lint && vitest run scripts/ci && tsc --noEmit && npm run check:i18n"
   },
   "private": true
 }

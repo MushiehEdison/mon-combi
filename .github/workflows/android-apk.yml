@@ -28,6 +28,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Resolve Expo Updates channel
+        env:
+          EXPO_UPDATES_CHANNEL: ${{ vars.EXPO_UPDATES_CHANNEL }}
+        run: node scripts/ci/expo-updates-channel.cjs >> "$GITHUB_ENV"
       - name: Install dependencies
         run: |
           source scripts/ci-step-timer.sh
@@ -60,7 +64,6 @@ jobs:
         env:
           APP_VERSION: ${{ steps.version.outputs.version }}
           ANDROID_VERSION_CODE: ${{ steps.version.outputs.version_code }}
-          EXPO_UPDATES_CHANNEL: production
           EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
           EXPO_PUBLIC_MAPTILER_KEY: ${{ secrets.EXPO_PUBLIC_MAPTILER_KEY }}

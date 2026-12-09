@@ -1,8 +1,10 @@
+const { resolveExpoUpdatesChannel } = require('./scripts/ci/expo-updates-channel.cjs');
+
 module.exports = ({ config }) => {
   const projectId = config.extra?.eas?.projectId;
   if (!projectId) throw new Error('Expo projectId is required to configure Expo Updates.');
 
-  const channel = process.env.EXPO_UPDATES_CHANNEL || 'preview';
+  const channel = resolveExpoUpdatesChannel();
   const version = process.env.APP_VERSION || config.version;
   const versionCode = Number(process.env.ANDROID_VERSION_CODE);
   const baseUrl = process.env.EXPO_BASE_URL;

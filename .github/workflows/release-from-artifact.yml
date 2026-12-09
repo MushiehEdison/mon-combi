@@ -35,6 +35,10 @@ jobs:
       - uses: actions/setup-node@v4.4.0
         with:
           node-version: 22
+      - name: Resolve Expo Updates channel
+        env:
+          EXPO_UPDATES_CHANNEL: ${{ vars.EXPO_UPDATES_CHANNEL }}
+        run: node scripts/ci/expo-updates-channel.cjs >> "$GITHUB_ENV"
       - name: Resolve build run and release version
         id: release
         env:
