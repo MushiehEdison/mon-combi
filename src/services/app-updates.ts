@@ -5,6 +5,7 @@ import {
   getUpdateReloadBlockerCount,
   subscribeToUpdateReloadBlockers,
 } from './update-reload-guard';
+import { hasMinimumBackgroundDuration } from './update-reload-policy';
 
 const MIN_CHECK_INTERVAL_MS = 30 * 60_000;
 
@@ -18,8 +19,12 @@ export function useAppUpdates() {
   const reloadInProgress = useRef(false);
   const foregroundApplyRequested = useRef(false);
   const isForeground = useRef(AppState.currentState === 'active');
+  const backgroundedAt = useRef<number | null>(isForeground.current ? null : Date.now());
   const updateReady = downloaded || updateInfo.isUpdatePending;
   const updateReadyRef = useRef(updateReady);
+  const pendingUpdateId = updateInfo.downloadedUpdate?.updateId;
+  const pendingUpdateIdRef = useRef<string | null>(pendingUpdateId ?? null);
+  const lastReloadRequestedForRef = useRef<string | null>(null);
   const enabled = !__DEV__ && Platform.OS !== 'web' && Updates.isEnabled && Boolean(Updates.channel)
     && Updates.channel !== 'development';
 
@@ -27,12 +32,21 @@ export function useAppUpdates() {
     updateReadyRef.current = updateReady;
   }, [updateReady]);
 
+  useEffect(() => {
+    if (pendingUpdateId) pendingUpdateIdRef.current = pendingUpdateId;
+  }, [pendingUpdateId]);
+
   const applyReadyUpdate = useCallback(async () => {
     if (!enabled || !foregroundApplyRequested.current || !updateReadyRef.current
       || !isForeground.current || getUpdateReloadBlockerCount() > 0 || reloadInProgress.current) return;
 
+    const updateId = pendingUpdateIdRef.current;
+    if (!updateId) return;
+    if (lastReloadRequestedForRef.current === updateId) return;
+
     foregroundApplyRequested.current = false;
     reloadInProgress.current = true;
+    lastReloadRequestedForRef.current = updateId;
     try {
       await Updates.reloadAsync();
     } catch (error) {
@@ -50,8 +64,10 @@ export function useAppUpdates() {
       const result = await Updates.fetchUpdateAsync();
       if (result.isNew) {
         updateAvailable.current = false;
+        pendingUpdateIdRef.current = result.manifest.id;
         updateReadyRef.current = true;
         setDownloaded(true);
+        // Expo Updates applies a downloaded update on the next cold start if no safe resume occurs first.
         if (foregroundApplyRequested.current) void applyReadyUpdate();
       }
     } catch (error) {
@@ -83,13 +99,23 @@ export function useAppUpdates() {
     const initialCheck = setTimeout(() => void checkForUpdates(), 0);
     let wasActive = isForeground.current;
     const subscription = AppState.addEventListener('change', (state: AppStateStatus) => {
-      const resumed = state === 'active' && !wasActive;
-      wasActive = state === 'active';
-      isForeground.current = wasActive;
+      if (state !== 'active') {
+        if (wasActive) backgroundedAt.current = Date.now();
+        wasActive = false;
+        isForeground.current = false;
+        return;
+      }
+
+      const resumed = !wasActive;
+      wasActive = true;
+      isForeground.current = true;
       if (!resumed) return;
 
-      foregroundApplyRequested.current = true;
-      void applyReadyUpdate();
+      if (hasMinimumBackgroundDuration(backgroundedAt.current, Date.now())) {
+        foregroundApplyRequested.current = true;
+      }
+      backgroundedAt.current = null;
+      if (foregroundApplyRequested.current) void applyReadyUpdate();
       void checkForUpdates(true);
     });
     return () => {

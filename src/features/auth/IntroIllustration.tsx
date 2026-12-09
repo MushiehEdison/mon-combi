@@ -1,27 +1,24 @@
 import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
-import { INTRO_SLIDES } from './intro-config';
+import {
+  INTRO_ILLUSTRATIONS,
+  type IntroIllustrationName,
+} from './intro-config';
 
-const illustrationFiles = require.context('../../../assets/images/illustrations', false, /\.svg$/i);
-const illustrationSources = new Map(
-  illustrationFiles.keys().map((key) => [key.replace(/^\.\//, ''), illustrationFiles(key)]),
-);
-const warnedMissingIllustrations = new Set<string>();
+const warnedFallbacks = new Set<IntroIllustrationName>();
 
-function getIllustrationSource(filename: string) {
-  const source = illustrationSources.get(filename);
-  if (source) return source;
-
-  if (__DEV__ && !warnedMissingIllustrations.has(filename)) {
-    warnedMissingIllustrations.add(filename);
-    console.warn(`[intro] Missing illustration "${filename}"; using the first slide illustration.`);
+function getIllustrationSource(name: IntroIllustrationName) {
+  const source = INTRO_ILLUSTRATIONS[name];
+  if (name !== 'carpool.svg' && source === INTRO_ILLUSTRATIONS['carpool.svg']
+    && __DEV__ && !warnedFallbacks.has(name)) {
+    warnedFallbacks.add(name);
+    console.warn(`[intro] Missing illustration "${name}"; using the carpool illustration.`);
   }
-
-  return illustrationSources.get(INTRO_SLIDES[0].illustration);
+  return source;
 }
 
-export function IntroIllustration({ illustration, style }: { illustration: string; style?: StyleProp<ViewStyle> }) {
+export function IntroIllustration({ illustration, style }: { illustration: IntroIllustrationName; style?: StyleProp<ViewStyle> }) {
   return <View style={[styles.container, style]}>
     <View style={[styles.imageFrame, { aspectRatio: 750 / 500 }]}>
       <Image
