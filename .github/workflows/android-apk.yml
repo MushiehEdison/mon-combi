@@ -20,6 +20,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     environment: "mon combi"
     steps:
       - uses: actions/checkout@v4.2.2
@@ -27,7 +28,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - name: Install dependencies
+        run: |
+          source scripts/ci-step-timer.sh
+          ci_step_timer_start "Install dependencies"
+          npm ci
       - name: Resolve release version and build number
         id: version
         env:
@@ -35,6 +40,8 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
           RUN_NUMBER: ${{ github.run_number }}
         run: |
+          source scripts/ci-step-timer.sh
+          ci_step_timer_start "Resolve release version"
           set -eu
           tag="${DISPATCH_TAG:-$REF_NAME}"
           case "$tag" in v*) tag_version="${tag#v}" ;; *) echo "Use a v-prefixed release tag." >&2; exit 1 ;; esac
@@ -58,12 +65,27 @@ jobs:
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
           EXPO_PUBLIC_MAPTILER_KEY: ${{ secrets.EXPO_PUBLIC_MAPTILER_KEY }}
         run: |
+          source scripts/ci-step-timer.sh
+          ci_step_timer_start "Generate Android project"
+          set -eu
           CI=1 npx expo prebuild --platform android --no-install
       - uses: actions/setup-java@v4.7.1
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
+      - uses: gradle/actions/setup-gradle@v4.4.2
+        with:
+          cache-disabled: false
+          cache-read-only: false
+      - uses: actions/cache@v4.2.3
+        with:
+          path: |
+            /usr/local/lib/android/sdk/ndk
+            /usr/local/lib/android/sdk/cmake
+          key: ${{ runner.os }}-android-native-tools-${{ hashFiles('package-lock.json', 'android/gradle.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-android-native-tools-
+          save-always: true
       - name: Configure release signing
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -72,6 +94,8 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/android/app/release.keystore
         run: |
+          source scripts/ci-step-timer.sh
+          ci_step_timer_start "Configure release signing"
           set -eu
           if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "::error::ANDROID_KEYSTORE_BASE64 secret is missing" >&2
@@ -92,28 +116,34 @@ jobs:
           node scripts/configure-android-signing.cjs
       - name: Build signed release APK
         run: |
+          source scripts/ci-step-timer.sh
+          ci_step_timer_start "Build signed release APK"
+          set -eu
           cd android
-          ./gradlew --no-daemon --quiet assembleRelease
+          ./gradlew --no-daemon --quiet --build-cache --parallel -PreactNativeArchitectures=armeabi-v7a,arm64-v8a assembleRelease
+      - name: Upload release APK build artifact
+        if: always()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: mon-combi-release-apk-${{ steps.version.outputs.version || 'unversioned' }}
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Verify APK signature, package and runtime version
         env:
           APP_VERSION: ${{ steps.version.outputs.version }}
+          EXPECTED_VERSION_CODE: ${{ steps.version.outputs.version_code }}
         run: |
-          set -eu
-          apk=android/app/build/outputs/apk/release/app-release.apk
-          build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
-          "$build_tools/apksigner" verify "$apk"
-          expected_cert="$(keytool -list -v -keystore "$ANDROID_KEYSTORE_PATH" -alias "$ANDROID_KEY_ALIAS" -storepass:env ANDROID_KEYSTORE_PASSWORD | sed -n 's/^[[:space:]]*SHA256: //p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-          actual_cert="$("$build_tools/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n 1 | tr '[:upper:]' '[:lower:]')"
-          test -n "$expected_cert" && test "$expected_cert" = "$actual_cert"
-          package="$("$build_tools/aapt" dump badging "$apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")"
-          test "$package" = "com.moncombi.app"
-          echo "APK package: ${package}" >> "$GITHUB_STEP_SUMMARY"
-          AAPT="$build_tools/aapt" node scripts/check-apk-runtime.mjs "$apk" "$APP_VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+          source scripts/ci-step-timer.sh
+          ci_step_timer_start "Verify APK"
+          node scripts/verify-android-release.mjs android/app/build/outputs/apk/release/app-release.apk
       - name: Prepare release assets
         id: assets
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
+          source scripts/ci-step-timer.sh
+          ci_step_timer_start "Prepare release assets"
           set -eu
           mkdir -p release
           cp android/app/build/outputs/apk/release/app-release.apk "release/mon-combi-v${VERSION}.apk"
@@ -125,6 +155,8 @@ jobs:
           RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
         run: |
+          source scripts/ci-step-timer.sh
+          ci_step_timer_start "Publish or update GitHub Release"
           set -eu
           target="$GITHUB_REPOSITORY"
           if [ -n "$RELEASES_REPO" ] && [ -n "$RELEASES_TOKEN" ]; then
