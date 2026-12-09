@@ -36,13 +36,17 @@ jobs:
         run: |
           set -eu
           tag="${DISPATCH_TAG:-$REF_NAME}"
-          case "$tag" in v*) version="${tag#v}" ;; *) echo "Use a v-prefixed release tag." >&2; exit 1 ;; esac
-          node -e "if (!/^\d+\.\d+\.\d+([+-][0-9A-Za-z.-]+)?$/.test(process.argv[1])) process.exit(1)" "$version"
-          node -e "if (require('./app.json').expo.version !== process.argv[1]) { console.error('Release tag version must match app.json expo.version.'); process.exit(1); }" "$version"
+          case "$tag" in v*) tag_version="${tag#v}" ;; *) echo "Use a v-prefixed release tag." >&2; exit 1 ;; esac
+          node -e "if (!/^\d+\.\d+\.\d+([+-][0-9A-Za-z.-]+)?$/.test(process.argv[1])) process.exit(1)" "$tag_version"
+          resolved_version="$(npx expo config --json | node -p "JSON.parse(require('node:fs').readFileSync(0, 'utf8')).version")"
+          if [ "$tag_version" != "$resolved_version" ]; then
+            echo "Release tag version '${tag_version}' does not match resolved Expo config version '${resolved_version}'." >&2
+            exit 1
+          fi
           VERSION_CODE_OFFSET=10000
           version_code=$((RUN_NUMBER + VERSION_CODE_OFFSET))
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "version=$resolved_version" >> "$GITHUB_OUTPUT"
           echo "version_code=$version_code" >> "$GITHUB_OUTPUT"
       - name: Generate Android project
         env:
