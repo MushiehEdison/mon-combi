@@ -11,6 +11,11 @@ on:
         description: Release tag to create or update (for example v1.2.0)
         required: true
         type: string
+      allow_unverified_runtime:
+        description: Continue release if APK runtime-version verification fails
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   actions: read
@@ -99,6 +104,7 @@ jobs:
           APP_VERSION: ${{ steps.release.outputs.version }}
           EXPECTED_VERSION_CODE: ${{ steps.release.outputs.version_code }}
           APK_PATH: ${{ runner.temp }}/android-release-artifact/app-release.apk
+          ALLOW_UNVERIFIED_RUNTIME: ${{ inputs.allow_unverified_runtime }}
         run: |
           set -eu
           node scripts/verify-android-release.mjs "$APK_PATH"

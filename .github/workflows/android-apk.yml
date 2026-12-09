@@ -133,6 +133,7 @@ jobs:
         env:
           APP_VERSION: ${{ steps.version.outputs.version }}
           EXPECTED_VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          ALLOW_UNVERIFIED_RUNTIME: 'false'
         run: |
           source scripts/ci-step-timer.sh
           ci_step_timer_start "Verify APK"
