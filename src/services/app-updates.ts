@@ -19,7 +19,7 @@ export function useAppUpdates() {
   const reloadInProgress = useRef(false);
   const foregroundApplyRequested = useRef(false);
   const isForeground = useRef(AppState.currentState === 'active');
-  const backgroundedAt = useRef<number | null>(isForeground.current ? null : Date.now());
+  const backgroundedAt = useRef<number | null>(null);
   const updateReady = downloaded || updateInfo.isUpdatePending;
   const updateReadyRef = useRef(updateReady);
   const pendingUpdateId = updateInfo.downloadedUpdate?.updateId;
@@ -98,6 +98,7 @@ export function useAppUpdates() {
     if (!enabled) return;
     const initialCheck = setTimeout(() => void checkForUpdates(), 0);
     let wasActive = isForeground.current;
+    if (!wasActive) backgroundedAt.current = Date.now();
     const subscription = AppState.addEventListener('change', (state: AppStateStatus) => {
       if (state !== 'active') {
         if (wasActive) backgroundedAt.current = Date.now();
