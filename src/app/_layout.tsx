@@ -31,8 +31,15 @@ function NavigationGate() {
   const { activeRole, hydrated } = useActiveRole();
   const router = useRouter(); const segments = useSegments(); const navigationState = useRootNavigationState();
   const didGate = useRef(false);
+  const lastRedirect = useRef<{ target: string; requestedAt: number } | null>(null);
   useEffect(() => {
     if (loading || !hydrated || !navigationState?.key) return;
+    const redirect = (target: string) => {
+      const requestedAt = Date.now();
+      if (lastRedirect.current?.target === target && requestedAt - lastRedirect.current.requestedAt < 1000) return;
+      lastRedirect.current = { target, requestedAt };
+      router.replace(target as Href);
+    };
     const group = segments[0];
     if (String(group) === 'legal') return;
     if (String(group) === 'dev') {
@@ -55,11 +62,11 @@ function NavigationGate() {
     if (session && profile) {
       didGate.current = true;
       const role = activeRole === 'driver' && profile.is_driver ? 'driver' : profile.is_passenger ? 'passenger' : profile.is_driver ? 'driver' : null;
-      if (role) { if (activeRole !== role) useActiveRole.getState().setActiveRole(role); const target = role === 'driver' ? '/driver' : '/passenger'; if (group !== role) router.replace(target as Href); }
-      else if (group !== 'role') router.replace('/role');
+      if (role) { if (activeRole !== role) useActiveRole.getState().setActiveRole(role); const target = role === 'driver' ? '/driver' : '/passenger'; if (group !== role) redirect(target); }
+      else if (group !== 'role') redirect('/role');
     } else if (session) { return; }
-    else if (sessionExpired) router.replace('/auth/login' as Href);
-    else if (String(group) !== 'auth' && group !== 'role' && group !== '(intro)' && group !== 'splash' && !String(group ?? '').startsWith('intro')) router.replace('/splash');
+    else if (sessionExpired) redirect('/auth/login');
+    else if (String(group) !== 'auth' && group !== 'role' && group !== '(intro)' && group !== 'splash' && !String(group ?? '').startsWith('intro')) redirect('/splash');
     didGate.current = false;
   }, [session, profile, fakeSession, loading, hydrated, activeRole, sessionExpired, navigationState?.key, segments, router]);
   return null;

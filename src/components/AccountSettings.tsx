@@ -30,7 +30,30 @@ export function AccountSettings({role}:{role:ActiveRole}){
  const save=async()=>{if(!profile)return;setBusy(true);setMessage('');try{if(fakeSession){updateDevProfile({full_name:name.trim(),email:email.trim()||null});setMessage(t('auth.settings.savedSimulated'));return;}if(!supabase)return;const{error}=await supabase.from('profiles').update({full_name:name.trim(),email:email.trim()||null}).eq('id',profile.id);if(error)throw error;await refreshProfile();setMessage(t('auth.settings.saved'));}catch{setMessage(t('auth.errors.connection'));}finally{setBusy(false);}};
  const nextRole:ActiveRole=role==='passenger'?'driver':'passenger';
  // DEV-BYPASS: remove before launch
- const switchRole=async()=>{if(!profile)return;if(fakeSession){switchDevBypassRole(nextRole);setRole(nextRole);router.replace(nextRole==='driver'?'/driver':'/passenger');return;}if(nextRole==='driver'&&!profile.is_driver){if(!supabase)return;setBusy(true);const{error}=await supabase.rpc('become_driver');setBusy(false);if(error){setMessage(t('auth.errors.driverProfileActivationFailed'));return;}await refreshProfile();}if(nextRole==='passenger'&&!profile.is_passenger)return;setRole(nextRole);router.replace(nextRole==='driver'?'/driver':'/passenger');};
+ const switchRole=async()=>{
+  if(!profile)return;
+  if(fakeSession){switchDevBypassRole(nextRole);setRole(nextRole);router.replace(nextRole==='driver'?'/driver':'/passenger');return;}
+  if(busy)return;
+  if(nextRole==='passenger'&&!profile.is_passenger)return;
+  if(nextRole==='driver'&&!profile.is_driver){
+   if(!supabase)return;
+   setBusy(true);
+   try{
+    const{error}=await supabase.rpc('become_driver');
+    if(error){setMessage(t('auth.errors.driverProfileActivationFailed'));return;}
+    const refreshedProfile=await refreshProfile();
+    if(!refreshedProfile?.is_driver){setMessage(t('auth.errors.driverProfileActivationFailed'));return;}
+   }catch{
+    setMessage(t('auth.errors.driverProfileActivationFailed'));
+    return;
+   }finally{
+    setBusy(false);
+   }
+  }
+  setMessage('');
+  setRole(nextRole);
+  router.replace(nextRole==='driver'?'/driver':'/passenger');
+ };
  // DEV-BYPASS: remove before launch
  const logout=async()=>{const wasFake=Boolean(fakeSession);await signOut();queryClient.clear();router.replace(wasFake?'/auth/login':'/splash');};
 

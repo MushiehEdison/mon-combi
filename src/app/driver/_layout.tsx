@@ -9,7 +9,7 @@ import { useEffect, useMemo } from 'react';
 export default function DriverTabsLayout() {
   const { t } = useTranslation();
   const driverProfile=useDriverProfile();const segments=useSegments() as string[];
-  useEffect(()=>{const screen=String(segments[1]);if(driverProfile.data&&driverProfile.data.services.length===0&&!['services','vehicle','documents','verification'].includes(screen))router.replace('/driver/services' as unknown as Href);},[driverProfile.data,segments]);
+  useEffect(()=>{const screen=String(segments[1]);if(segments[0]==='driver'&&driverProfile.data&&driverProfile.data.services.length===0&&!['services','vehicle','documents','verification'].includes(screen))router.replace('/driver/services' as unknown as Href);},[driverProfile.data,segments]);
   const tabs = useMemo(() => [
     { name: 'index', label: t('common.tabs.home'), icon: Home },
     { name: 'map', label: t('common.tabs.map'), icon: Map },

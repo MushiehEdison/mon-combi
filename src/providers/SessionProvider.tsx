@@ -10,7 +10,7 @@ import { clearOfflineCache } from '@/services/offline-cache';
 // DEV-BYPASS: remove before launch
 import { clearDevBypass, DEV_AUTH_BYPASS_ENABLED, useDevBypassStore, type DevBypassSession } from '@/dev/auth-bypass';
 type Profile = Database['public']['Tables']['profiles']['Row'];
-type SessionState = { session: Session | null; user: User | null; profile: Profile | null; fakeSession: DevBypassSession | null; loading: boolean; configurationError: string | null; sessionExpired: boolean; refreshProfile: () => Promise<void>; signOut: () => Promise<void> };
+type SessionState = { session: Session | null; user: User | null; profile: Profile | null; fakeSession: DevBypassSession | null; loading: boolean; configurationError: string | null; sessionExpired: boolean; refreshProfile: () => Promise<Profile | null | undefined>; signOut: () => Promise<void> };
 const Context = createContext<SessionState | null>(null);
 export function SessionProvider({ children }: React.PropsWithChildren) {
   const [session, setSession] = useState<Session | null>(null);
@@ -22,10 +22,12 @@ export function SessionProvider({ children }: React.PropsWithChildren) {
   const fakeSession = DEV_AUTH_BYPASS_ENABLED ? storedFakeSession : null;
   const signingOut = useRef(false);
   const clearRole = useActiveRole((state) => state.clear);
-  const fetchProfile = useCallback(async (userId?: string) => {
-    if (!supabase || !userId) { setProfile(null); return; }
+  const fetchProfile = useCallback(async (userId?: string): Promise<Profile | null> => {
+    if (!supabase || !userId) { setProfile(null); return null; }
     const { data } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
-    setProfile(data ?? null);
+    const nextProfile = data ?? null;
+    setProfile((previous) => previous && nextProfile && previous.id === nextProfile.id && previous.updated_at === nextProfile.updated_at ? previous : nextProfile);
+    return nextProfile;
   }, []);
   useEffect(() => {
     // DEV-BYPASS: remove before launch
@@ -68,7 +70,7 @@ export function SessionProvider({ children }: React.PropsWithChildren) {
     refreshProfile: async () => {
       // DEV-BYPASS: remove before launch
       if (fakeSession && DEV_AUTH_BYPASS_ENABLED) return;
-      await fetchProfile(session?.user.id);
+      return fetchProfile(session?.user.id);
     },
     signOut,
   }), [session, effectiveProfile, fakeSession, loading, sessionExpired, fetchProfile, signOut]);

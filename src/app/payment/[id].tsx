@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, useSegments } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { AppText, Button, Card, Chip, ErrorState, Screen, SectionTitle, Skeleton } from '@/components/base';
@@ -23,6 +23,8 @@ type PaymentInitiation = { paymentId: string; status: PaymentStatus; amount: num
 
 export default function PassengerPaymentRoute() {
   const { id: requestId } = useLocalSearchParams<{ id: string }>();
+  const segments = useSegments();
+  const isPaymentRoute = segments[0] === 'payment';
   const { t } = useTranslation();
   const { colors } = useTheme();
   // DEV-BYPASS: remove before launch
@@ -93,11 +95,12 @@ export default function PassengerPaymentRoute() {
   }, [activePaymentId, requestId, paymentState.data?.status, instructions, t, fakeSession]);
 
   useEffect(() => {
+    if (!isPaymentRoute) return;
     if (paymentState.data?.status !== 'paye') return;
     void client.invalidateQueries({ queryKey: ['passenger-active-request'] });
     void client.invalidateQueries({ queryKey: ['passenger-payment-details', requestId] });
     router.replace('/passenger/point');
-  }, [client, paymentState.data?.status, requestId]);
+  }, [client, isPaymentRoute, paymentState.data?.status, requestId]);
 
   useEffect(() => {
     if (paymentState.data?.status === 'echoue' || paymentState.data?.status === 'rembourse') {
