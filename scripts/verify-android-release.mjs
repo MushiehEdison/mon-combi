@@ -40,7 +40,76 @@ function exitDescription(result) {
 }
 
 function normalizeFingerprint(value) {
-  return value.replace(/[:\s]/g, '').toLowerCase();
+  return value.replace(/[:\s-]/g, '').toLowerCase();
+}
+
+function outputLines(result) {
+  return `${result.stdout}\n${result.stderr}`.split(/\r?\n/);
+}
+
+function parseApkFingerprint(result) {
+  const digestMarker = /\bcertificate\b.*?\bSHA\s*[-:]?\s*256\b.*?\bdigest\s*[:=]\s*/i;
+  for (const line of outputLines(result)) {
+    const marker = line.match(digestMarker);
+    if (!marker) continue;
+
+    const rawDigest = line.slice(marker.index + marker[0].length).match(/^[0-9a-fA-F:\s-]+/)?.[0] ?? '';
+    const fingerprint = normalizeFingerprint(rawDigest);
+    if (/^[0-9a-f]{64}$/.test(fingerprint)) return fingerprint;
+  }
+  return '';
+}
+
+function parseXmlAttribute(line, attribute) {
+  const raw = line.match(new RegExp(`\\bandroid:${attribute}\\b[^=]*=\\s*(.*)$`))?.[1]?.trim() ?? '';
+  return raw.match(/^["']([^"']*)["']/)?.[1] ?? raw.split(/[\s(]/, 1)[0] ?? '';
+}
+
+function parseRuntimeVersion(manifestRows) {
+  for (let index = 0; index < manifestRows.length; index += 1) {
+    const element = manifestRows[index].match(/^(\s*)E:\s*meta-data\b/);
+    if (!element) continue;
+
+    const elementIndent = element[1].length;
+    let end = index + 1;
+    while (end < manifestRows.length) {
+      const nextElement = manifestRows[end].match(/^(\s*)E:/);
+      if (nextElement && nextElement[1].length <= elementIndent) break;
+      end += 1;
+    }
+
+    const rows = manifestRows.slice(index + 1, end);
+    const nameRow = rows.find((line) => line.includes('android:name'));
+    if (parseXmlAttribute(nameRow ?? '', 'name') !== 'expo.modules.updates.EXPO_RUNTIME_VERSION') continue;
+
+    const valueRow = rows.find((line) => line.includes('android:value'));
+    return parseXmlAttribute(valueRow ?? '', 'value');
+  }
+  return '';
+}
+
+function resolveStringResource(reference, resourcesRows) {
+  const resourceName = reference.match(/^@(?:\+)?(?:(?:[\w.]+):)?string\/([\w.]+)/i)?.[1] ?? '';
+  const resourceId = reference.match(/^@?(0x[0-9a-f]+)/i)?.[1] ?? '';
+  if (!resourceName && !resourceId) return '';
+
+  const resourceHeader = resourcesRows.findIndex((line) => (
+    (resourceId && new RegExp(`\\bresource\\s+${resourceId}\\b`, 'i').test(line))
+    || (resourceName && new RegExp(`(?:^|[\\s:])string/${resourceName}\\b`, 'i').test(line))
+  ));
+  if (resourceHeader < 0) return '';
+
+  const section = [];
+  for (let index = resourceHeader; index < resourcesRows.length; index += 1) {
+    if (index > resourceHeader && /^\s*resource\s+/i.test(resourcesRows[index])) break;
+    section.push(resourcesRows[index]);
+  }
+  for (const line of section) {
+    if (!/\(string(?:8)?\)/i.test(line)) continue;
+    const quotedValue = line.match(/["']([^"']*)["']/)?.[1];
+    if (quotedValue) return quotedValue;
+  }
+  return '';
 }
 
 const buildToolsRoot = androidHome ? path.join(androidHome, 'build-tools') : '';
@@ -85,14 +154,19 @@ record(
 );
 
 const apkSignerOutput = runTool(apksigner, ['verify', '--print-certs', apkPath]);
-const apkFingerprint = apkSignerOutput.stdout.match(/Signer #1 certificate SHA-256 digest:\s*([0-9a-fA-F: ]+)/i)?.[1] ?? '';
+const apkFingerprint = parseApkFingerprint(apkSignerOutput);
+if (!apkFingerprint) {
+  const certificateLines = outputLines(apkSignerOutput).filter((line) => /certificate/i.test(line));
+  console.log('apksigner output lines containing "certificate":');
+  console.log(certificateLines.length ? certificateLines.join('\n') : '<none>');
+}
 record(
   'APK signer certificate fingerprint extraction',
   apkSignerOutput.status === 0 && Boolean(apkFingerprint),
-  `${exitDescription(apkSignerOutput)}; SHA-256=${normalizeFingerprint(apkFingerprint) || '<unavailable>'}`,
+  `${exitDescription(apkSignerOutput)}; SHA-256=${apkFingerprint || '<unavailable>'}`,
 );
 const normalizedKeystoreFingerprint = normalizeFingerprint(keystoreFingerprint);
-const normalizedApkFingerprint = normalizeFingerprint(apkFingerprint);
+const normalizedApkFingerprint = apkFingerprint;
 record(
   'Release certificate fingerprint match',
   Boolean(normalizedKeystoreFingerprint && normalizedApkFingerprint)
@@ -112,37 +186,45 @@ record('APK versionName', actualVersionName === expectedVersion, `actual=${actua
 
 let embeddedRuntimeVersion = '';
 let runtimeReadError = '';
-const manifestResult = runTool(aapt, ['dump', 'xmltree', apkPath, 'AndroidManifest.xml']);
+const manifestOutputs = [];
+let manifestResult = runTool(aapt2, ['dump', 'xmltree', '--file', 'AndroidManifest.xml', '--values', apkPath]);
+manifestOutputs.push(...outputLines(manifestResult));
 if (manifestResult.status !== 0) {
-  runtimeReadError = `aapt ${exitDescription(manifestResult)}`;
-} else {
-  const rows = manifestResult.stdout.split(/\r?\n/);
-  const nameIndex = rows.findIndex((line) => line.includes('expo.modules.updates.EXPO_RUNTIME_VERSION'));
-  const valueRow = nameIndex < 0
-    ? undefined
-    : rows.slice(nameIndex + 1, nameIndex + 4).find((line) => line.includes('android:value'));
-  const manifestValue = valueRow?.match(/android:value[^=]*=(?:"([^"]+)"|(\S+))/);
-  embeddedRuntimeVersion = manifestValue?.[1] ?? manifestValue?.[2] ?? '';
-  if (embeddedRuntimeVersion.startsWith('@') || embeddedRuntimeVersion.startsWith('0x')) {
-    const resourcesResult = runTool(aapt, ['dump', 'resources', apkPath]);
-    if (resourcesResult.status !== 0) {
-      runtimeReadError = `aapt resources ${exitDescription(resourcesResult)}`;
-      embeddedRuntimeVersion = '';
-    } else {
-      const resourceRows = resourcesResult.stdout.split(/\r?\n/);
-      const resourceIndex = resourceRows.findIndex((line) => line.includes(':string/expo_runtime_version:'));
-      if (resourceIndex >= 0) {
-        const followingRows = resourceRows.slice(resourceIndex + 1);
-        const nextResource = followingRows.findIndex((line) => /^\s*resource\s/.test(line));
-        const section = nextResource < 0 ? followingRows : followingRows.slice(0, nextResource);
-        embeddedRuntimeVersion = section
-          .find((line) => line.includes('(string8)') || line.includes('(string)'))
-          ?.match(/"([^"]+)"/)?.[1] ?? '';
-      } else {
-        embeddedRuntimeVersion = '';
-      }
-    }
+  runtimeReadError = `aapt2 ${exitDescription(manifestResult)}`;
+  manifestResult = runTool(aapt, ['dump', 'xmltree', '--values', apkPath, 'AndroidManifest.xml']);
+  manifestOutputs.push(...outputLines(manifestResult));
+}
+embeddedRuntimeVersion = parseRuntimeVersion(manifestResult.stdout.split(/\r?\n/));
+if (!embeddedRuntimeVersion && manifestResult.status === 0) {
+  const aaptManifestResult = runTool(aapt, ['dump', 'xmltree', '--values', apkPath, 'AndroidManifest.xml']);
+  manifestOutputs.push(...outputLines(aaptManifestResult));
+  if (aaptManifestResult.status === 0) {
+    manifestResult = aaptManifestResult;
+    embeddedRuntimeVersion = parseRuntimeVersion(manifestResult.stdout.split(/\r?\n/));
+  } else {
+    runtimeReadError = `aapt ${exitDescription(aaptManifestResult)}`;
   }
+}
+if (embeddedRuntimeVersion.startsWith('@') || /^0x[0-9a-f]+$/i.test(embeddedRuntimeVersion)) {
+  let resourcesResult = runTool(aapt2, ['dump', 'resources', apkPath]);
+  if (resourcesResult.status !== 0) resourcesResult = runTool(aapt, ['dump', 'resources', apkPath]);
+  if (resourcesResult.status !== 0) {
+    runtimeReadError = `resource dump ${exitDescription(resourcesResult)}`;
+    embeddedRuntimeVersion = '';
+  } else {
+    embeddedRuntimeVersion = resolveStringResource(
+      embeddedRuntimeVersion,
+      resourcesResult.stdout.split(/\r?\n/),
+    );
+  }
+}
+if (manifestResult.status !== 0) {
+  runtimeReadError = runtimeReadError || `manifest dump ${exitDescription(manifestResult)}`;
+}
+if (!embeddedRuntimeVersion) {
+  const runtimeLines = manifestOutputs.filter((line) => /expo\.modules\.updates/i.test(line));
+  console.log('Manifest output lines mentioning "expo.modules.updates":');
+  console.log(runtimeLines.length ? runtimeLines.join('\n') : '<none>');
 }
 record(
   'APK Expo Updates runtime version',

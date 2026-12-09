@@ -1,0 +1,139 @@
+name: Release from existing APK artifact
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Run ID of the Android APK build workflow
+        required: true
+        type: string
+      tag:
+        description: Release tag to create or update (for example v1.2.0)
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: android-release-from-artifact-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: "mon combi"
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 22
+      - name: Resolve build run and release version
+        id: release
+        env:
+          BUILD_RUN_ID: ${{ inputs.run_id }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          case "$BUILD_RUN_ID" in ''|*[!0-9]*) echo "run_id must be numeric." >&2; exit 1 ;; esac
+          case "$RELEASE_TAG" in
+            v*) tag_version="${RELEASE_TAG#v}" ;;
+            *) echo "Use a v-prefixed release tag." >&2; exit 1 ;;
+          esac
+          node -e "if (!/^\d+\.\d+\.\d+([+-][0-9A-Za-z.-]+)?$/.test(process.argv[1])) process.exit(1)" "$tag_version"
+
+          run_json="$(gh run view "$BUILD_RUN_ID" --repo "$GITHUB_REPOSITORY" --json workflowName,number)"
+          workflow_name="$(printf '%s' "$run_json" | jq -r '.workflowName')"
+          run_number="$(printf '%s' "$run_json" | jq -r '.number')"
+          if [ "$workflow_name" != "Build and release Android APK" ]; then
+            echo "Run $BUILD_RUN_ID is not a Build and release Android APK workflow run." >&2
+            exit 1
+          fi
+          case "$run_number" in ''|*[!0-9]*) echo "Could not read the build run number." >&2; exit 1 ;; esac
+
+          version_code=$((run_number + 10000))
+          echo "version=$tag_version" >> "$GITHUB_OUTPUT"
+          echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          echo "version_code=$version_code" >> "$GITHUB_OUTPUT"
+      - name: Download release APK artifact
+        uses: actions/download-artifact@v4.3.0
+        with:
+          name: mon-combi-release-apk-${{ steps.release.outputs.version }}
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/android-release-artifact
+      - uses: actions/setup-java@v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Configure release certificate verification
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
+        run: |
+          set -eu
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 secret is missing" >&2
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          if [ ! -s "$ANDROID_KEYSTORE_PATH" ]; then
+            echo "::error::Decoded Android release keystore is missing or empty." >&2
+            exit 1
+          fi
+          {
+            printf 'ANDROID_KEYSTORE_PATH=%s\n' "$ANDROID_KEYSTORE_PATH"
+            printf 'ANDROID_KEYSTORE_PASSWORD=%s\n' "$ANDROID_KEYSTORE_PASSWORD"
+            printf 'ANDROID_KEY_ALIAS=%s\n' "$ANDROID_KEY_ALIAS"
+            printf 'ANDROID_KEY_PASSWORD=%s\n' "$ANDROID_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+      - name: Verify APK signature, package and runtime version
+        env:
+          APP_VERSION: ${{ steps.release.outputs.version }}
+          EXPECTED_VERSION_CODE: ${{ steps.release.outputs.version_code }}
+          APK_PATH: ${{ runner.temp }}/android-release-artifact/app-release.apk
+        run: |
+          set -eu
+          node scripts/verify-android-release.mjs "$APK_PATH"
+      - name: Prepare release assets
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          APK_PATH: ${{ runner.temp }}/android-release-artifact/app-release.apk
+        run: |
+          set -eu
+          mkdir -p release
+          cp "$APK_PATH" "release/mon-combi-v${VERSION}.apk"
+          cp "$APK_PATH" release/mon-combi.apk
+      - name: Publish or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASES_REPO: ${{ secrets.RELEASES_REPO }}
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -eu
+          target="$GITHUB_REPOSITORY"
+          if [ -n "$RELEASES_REPO" ] && [ -n "$RELEASES_TOKEN" ]; then
+            target="$RELEASES_REPO"
+            export GH_TOKEN="$RELEASES_TOKEN"
+          fi
+          if gh release view "$RELEASE_TAG" --repo "$target" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" release/mon-combi-v*.apk release/mon-combi.apk --repo "$target" --clobber
+          else
+            gh release create "$RELEASE_TAG" release/mon-combi-v*.apk release/mon-combi.apk --repo "$target" --title "Mon Combi ${RELEASE_TAG}" --generate-notes
+          fi
+          versioned="https://github.com/${target}/releases/download/${RELEASE_TAG}/mon-combi-${RELEASE_TAG}.apk"
+          stable="https://github.com/${target}/releases/download/${RELEASE_TAG}/mon-combi.apk"
+          {
+            echo "## APK publié"
+            echo "- Version : ${RELEASE_TAG}"
+            echo "- [Télécharger la version ${RELEASE_TAG}](${versioned})"
+            echo "- [Télécharger la version stable](${stable})"
+          } >> "$GITHUB_STEP_SUMMARY"
