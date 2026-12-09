@@ -7,7 +7,6 @@ import { useConfig } from '@/features/passenger/data';
 import { useTheme } from '@/theme/provider';
 import { radius, spacing } from '@/theme/tokens';
 import { compareAppVersions, useAppUpdates } from '@/services/app-updates';
-import { useIsUpdateReloadBlocked } from '@/services/update-reload-guard';
 import * as Application from 'expo-application';
 
 const RELEASES_URL = 'https://github.com/MushiehEdison/mon-combi/releases/latest';
@@ -22,8 +21,7 @@ export function AppUpdateNotices({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const config = useConfig();
-  const updates = useAppUpdates();
-  const reloadBlocked = useIsUpdateReloadBlocked();
+  useAppUpdates();
   const [maintenanceDismissed, setMaintenanceDismissed] = useState(false);
   const configData = config.data;
   const minimumVersion = configText(configData && 'min_app_version' in configData ? configData.min_app_version : undefined);
@@ -59,15 +57,6 @@ export function AppUpdateNotices({ children }: { children: React.ReactNode }) {
           <Button variant="ghost" onPress={() => setMaintenanceDismissed(true)}>{t('appUpdates.maintenanceDismiss')}</Button>
         </View>
       ) : null}
-      {updates.enabled && updates.ready ? (
-        <View style={[styles.banner, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <AppText variant="label" style={styles.message}>{t('appUpdates.ready')}</AppText>
-          <View style={styles.restart}>
-            <Button disabled={reloadBlocked} onPress={() => void updates.restart()}>{t('appUpdates.restart')}</Button>
-            {reloadBlocked ? <AppText variant="caption" style={{ color: colors.textMuted }}>{t('appUpdates.restartBlocked')}</AppText> : null}
-          </View>
-        </View>
-      ) : null}
       {children}
     </View>
   );
@@ -79,5 +68,4 @@ const styles = StyleSheet.create({
   noticeCard: { gap: spacing.x4, borderRadius: radius.card },
   banner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.x3, borderWidth: 1, borderRadius: radius.card, marginHorizontal: spacing.x3, marginTop: spacing.x2, padding: spacing.x3 },
   message: { flex: 1 },
-  restart: { alignItems: 'flex-end', gap: spacing.x1 },
 });

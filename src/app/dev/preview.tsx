@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText, Badge, Button, Card, Chip, EmptyState, ErrorState, OfflineBanner, Screen, SectionTitle, Skeleton, TextField } from '@/components/base';
 import { TabBarGallery } from '@/components/tab-options';
 import { IntroIllustration } from '@/features/auth/IntroIllustration';
+import { INTRO_SLIDES } from '@/features/auth/intro-config';
 import { useTheme } from '@/theme/provider';
 import { componentSizes, lineWidth, radius, spacing, ThemeMode } from '@/theme/tokens';
 
@@ -41,7 +42,7 @@ export default function PreviewScreen() {
     <SectionTitle>{t('common.previewThemes.driverDark')}</SectionTitle><TabBarGallery variant="driver" theme="sombre" />
     <SectionTitle>{t('common.previewRoutes.title')}</SectionTitle>
     <View style={styles.reviewRoutes}>{reviewRoutes.map(([href, label]) => <Link key={href} href={href} asChild><Pressable accessibilityRole="link" style={[styles.reviewRoute, { backgroundColor: colors.surface, borderColor: colors.border }]}><AppText variant="label">{t(label)}</AppText></Pressable></Link>)}</View>
-    <SectionTitle>{t('common.intro.previewIllustration')}</SectionTitle><IntroIllustration page={0} style={styles.illustrationPreview} />
+    <SectionTitle>{t('common.intro.previewIllustration')}</SectionTitle><IntroIllustration illustration={INTRO_SLIDES[0].illustration} style={styles.illustrationPreview} />
     <SectionTitle>{t('common.sectionButtons')}</SectionTitle><View style={styles.stack}><Button>{t('common.continuer')}</Button><Button variant="secondary">{t('common.retour')}</Button><Button variant="ghost">{t('common.ghostAction')}</Button><Button disabled>{t('common.continuer')}</Button><Button loading>{t('common.chargement')}</Button></View>
     <SectionTitle>{t('common.sectionFields')}</SectionTitle><TextField label={t('common.fieldLabel')} placeholder={t('common.fieldPlaceholder')} /><TextField label={t('common.fieldLabel')} value="" error={t('common.errorExample')} />
     <SectionTitle>{t('common.sectionSurfaces')}</SectionTitle><View style={styles.chips}><Chip selected>{t('common.selected')}</Chip><Chip>{t('common.available')}</Chip><Badge>{t('common.available')}</Badge><Badge tone="warning">{t('common.chargement')}</Badge><Badge tone="error">{t('common.errorTitle')}</Badge></View><Card><AppText variant="label">{t('common.cardTitle')}</AppText><AppText variant="caption" style={{ color: colors.textMuted }}>{t('common.cardHint')}</AppText></Card>

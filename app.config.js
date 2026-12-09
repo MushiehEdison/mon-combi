@@ -7,7 +7,7 @@ module.exports = ({ config }) => {
   const channel = resolveExpoUpdatesChannel();
   const version = process.env.APP_VERSION || config.version;
   const versionCode = Number(process.env.ANDROID_VERSION_CODE);
-  const baseUrl = process.env.EXPO_BASE_URL;
+  const baseUrl = process.env.EXPO_BASE_URL?.trim().replace(/\/+$/, '');
 
   return {
     ...config,
@@ -18,6 +18,9 @@ module.exports = ({ config }) => {
     },
     web: {
       ...config.web,
+    },
+    experiments: {
+      ...config.experiments,
       ...(baseUrl ? { baseUrl } : {}),
     },
     updates: {

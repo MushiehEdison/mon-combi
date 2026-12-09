@@ -68,7 +68,6 @@ export function DriverMapExperience() {
     () => trips.data?.find(isActiveDriverTrip),
     [trips.data],
   );
-  useUpdateReloadBlocker('active-driver-trip', trips.isLoading || activeTrip?.status === 'en_cours');
   useEffect(() => {
     if (activeTrip?.status !== 'en_cours' || fakeSession) return;
     return subscribeToDriverPosition(setTrackedPosition);
@@ -137,6 +136,10 @@ export function DriverMapExperience() {
   const [success, setSuccess] = useState('');
   const [showCode, setShowCode] = useState(false);
   const [boardingCode, setBoardingCode] = useState('');
+  useUpdateReloadBlocker(
+    'active-driver-trip',
+    trips.isLoading || activeTrip?.status === 'en_cours' || busy || showCode || Boolean(boardingCode),
+  );
   const waitingCounts = useMemo(() => getWaitingCounts(requests.data ?? []), [requests.data]);
   const pins = useMemo<MapPin[]>(
     () => (points.data ?? []).map((point) => ({

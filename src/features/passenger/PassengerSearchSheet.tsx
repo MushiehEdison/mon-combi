@@ -13,6 +13,7 @@ import { useTheme } from '@/theme/provider';
 import { spacing } from '@/theme/tokens';
 import { RouteBlock } from '@/components/ui-kit';
 import { RouteGuidance } from '@/features/map/RouteGuidance';
+import { useUpdateReloadBlocker } from '@/services/update-reload-guard';
 
 type Props = {
   origin: MapCoordinate | null; originLabel: string | null; originCity: City | null; destinationCity: City | null; destinationLabel: string | null;
@@ -29,6 +30,7 @@ export function PassengerSearchSheet(props: Props) {
   const { t } = useTranslation(); const { colors } = useTheme();
   const [calendarOpen,setCalendarOpen]=useState(false); const [cityOpen,setCityOpen]=useState(false);
   const [confirmOpen,setConfirmOpen]=useState(false); const [publishOpen,setPublishOpen]=useState(false); const [departureTime,setDepartureTime]=useState('08:00');
+  useUpdateReloadBlocker('passenger-search-modal-form', publishOpen || (confirmOpen && props.requestBusy));
   const day = getDoualaDay(props.dayOffset);
   const cityOptions = useMemo(()=>CITIES,[ ]);
   const whatsappNumber = typeof props.config.whatsapp_number === 'string' ? props.config.whatsapp_number.replace(/\D/g,'') : '';

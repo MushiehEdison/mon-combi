@@ -47,11 +47,19 @@ jobs:
         run: |
           set -eu
           base_repository="${RELEASES_REPO:-$GITHUB_REPOSITORY}"
-          EXPO_BASE_URL="/${base_repository##*/}/"
+          repository_owner="${base_repository%%/*}"
+          repository_name="${base_repository##*/}"
+          if [ "$repository_name" = "$repository_owner.github.io" ]; then
+            EXPO_BASE_URL=""
+          else
+            EXPO_BASE_URL="/$repository_name"
+          fi
           export EXPO_BASE_URL
+          printf 'Export base path: %s\n' "${EXPO_BASE_URL:-/}"
           npx expo export --platform web --output-dir dist
           cp dist/index.html dist/404.html
           : > dist/.nojekyll
+          npm run check:web-export -- dist "$EXPO_BASE_URL"
           printf 'Static export completed: %s\n' "$(du -sh dist | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
           if [ -z "${RELEASES_REPO:-}" ]; then
             echo "Web site URL: https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY##*/}/" >> "$GITHUB_STEP_SUMMARY"

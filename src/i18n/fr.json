@@ -198,10 +198,14 @@
     },
     "errors": {
       "phone": "Entrez un numéro camerounais valide de 9 chiffres commençant par 6.",
+      "invalidPhone": "Numéro invalide.",
       "incorrect": "Code incorrect. Vérifiez le code et réessayez.",
       "expired": "Ce code a expiré. Demandez-en un nouveau.",
-      "attempts": "Trop de tentatives. Attendez un instant avant de réessayer.",
+      "attempts": "Trop de tentatives. Réessayez dans quelques minutes.",
       "connection": "Pas de connexion. Vérifiez votre réseau et réessayez.",
+      "phoneProviderDisabled": "La connexion par téléphone n’est pas disponible pour le moment. Réessayez plus tard.",
+      "signupDisabled": "Les inscriptions sont fermées.",
+      "generic": "Une erreur est survenue. Réessayez.",
       "driver": "Impossible d’activer le compte conducteur. Réessayez.",
       "sessionExpired": "Votre session a expiré. Connectez-vous à nouveau."
     },

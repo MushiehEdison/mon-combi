@@ -11,6 +11,7 @@ import { usePendingAuth } from '@/features/auth/pending-auth';
 import { useTheme } from '@/theme/provider';
 import { supabase } from '@/services/supabase';
 import { normalizeCameroonPhone } from '@/utils/phone';
+import { getAuthErrorKey } from '@/utils/auth-error';
 import { spacing } from '@/theme/tokens';
 import { useTranslation } from 'react-i18next';
 import { useUpdateReloadBlocker } from '@/services/update-reload-guard';
@@ -19,7 +20,7 @@ export default function SignupScreen() {
   const role = useActiveRole((s) => s.activeRole); const setPending = usePendingAuth((s) => s.set);
   const [name,setName]=useState(''); const [phone,setPhone]=useState(''); const [email,setEmail]=useState(''); const [consent,setConsent]=useState(false); const [busy,setBusy]=useState(false); const [error,setError]=useState('');
   useUpdateReloadBlocker('signup-form', busy || Boolean(name || phone || email || consent));
-  const submit=async()=>{ setError(''); const normalized=normalizeCameroonPhone(phone); if(!name.trim()||!normalized||!consent||!role){setError(t('auth.signup.validation'));return;} if(email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){setError(t('auth.signup.emailError'));return;} if(!supabase){setError(t('auth.configError'));return;} setBusy(true); try { const cleanEmail=email.trim()||undefined; const {error:requestError}=await supabase.auth.signInWithOtp({phone:normalized, options:{shouldCreateUser:true,data:{full_name:name.trim(),name:name.trim(),...(cleanEmail?{email:cleanEmail}:{})}}}); if(requestError) throw requestError; setPending({phone:normalized,flow:'signup',role,fullName:name.trim(),email:cleanEmail}); router.push('/auth/code' as Href); } catch {setError(t('auth.errors.connection'));} finally {setBusy(false);} };
+  const submit=async()=>{ setError(''); const normalized=normalizeCameroonPhone(phone); if(!name.trim()||!normalized||!consent||!role){setError(t('auth.signup.validation'));return;} if(email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){setError(t('auth.signup.emailError'));return;} if(!supabase){setError(t('auth.configError'));return;} setBusy(true); try { const cleanEmail=email.trim()||undefined; const {error:requestError}=await supabase.auth.signInWithOtp({phone:normalized, options:{shouldCreateUser:true,data:{full_name:name.trim(),name:name.trim(),...(cleanEmail?{email:cleanEmail}:{})}}}); if(requestError) throw requestError; setPending({phone:normalized,flow:'signup',role,fullName:name.trim(),email:cleanEmail}); router.push('/auth/code' as Href); } catch (error) {setError(t(`auth.errors.${getAuthErrorKey(error)}`));} finally {setBusy(false);} };
   return <Screen style={styles.screen}><ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled"><ScreenHeader back title={t('auth.signup.title')} /><View style={styles.content}>{/* DEV-BYPASS: remove before launch */}<DevBypassCard/><Card>
     {!supabase?<AppText accessibilityRole="alert" style={{color:colors.error}}>{t('auth.configError')}</AppText>:null}
     <TextField label={t('auth.signup.name')} value={name} onChangeText={setName} autoCapitalize="words" autoComplete="name" />

@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
 import * as Updates from 'expo-updates';
-import { getUpdateReloadBlockerCount } from './update-reload-guard';
+import {
+  getUpdateReloadBlockerCount,
+  subscribeToUpdateReloadBlockers,
+} from './update-reload-guard';
 
 const MIN_CHECK_INTERVAL_MS = 30 * 60_000;
 
@@ -10,49 +13,99 @@ export function useAppUpdates() {
   const [downloaded, setDownloaded] = useState(false);
   const lastCheckedAt = useRef(0);
   const checking = useRef(false);
+  const downloading = useRef(false);
+  const updateAvailable = useRef(false);
+  const reloadInProgress = useRef(false);
+  const foregroundApplyRequested = useRef(false);
+  const isForeground = useRef(AppState.currentState === 'active');
+  const updateReady = downloaded || updateInfo.isUpdatePending;
+  const updateReadyRef = useRef(updateReady);
   const enabled = !__DEV__ && Platform.OS !== 'web' && Updates.isEnabled && Boolean(Updates.channel)
     && Updates.channel !== 'development';
 
+  useEffect(() => {
+    updateReadyRef.current = updateReady;
+  }, [updateReady]);
+
+  const applyReadyUpdate = useCallback(async () => {
+    if (!enabled || !foregroundApplyRequested.current || !updateReadyRef.current
+      || !isForeground.current || getUpdateReloadBlockerCount() > 0 || reloadInProgress.current) return;
+
+    foregroundApplyRequested.current = false;
+    reloadInProgress.current = true;
+    try {
+      await Updates.reloadAsync();
+    } catch (error) {
+      reloadInProgress.current = false;
+      if (__DEV__) console.warn('[updates] Redémarrage différé.', error);
+    }
+  }, [enabled]);
+
+  const downloadAvailableUpdate = useCallback(async () => {
+    if (!enabled || !updateAvailable.current || downloading.current
+      || reloadInProgress.current || getUpdateReloadBlockerCount() > 0) return;
+
+    downloading.current = true;
+    try {
+      const result = await Updates.fetchUpdateAsync();
+      if (result.isNew) {
+        updateAvailable.current = false;
+        updateReadyRef.current = true;
+        setDownloaded(true);
+        if (foregroundApplyRequested.current) void applyReadyUpdate();
+      }
+    } catch (error) {
+      if (__DEV__) console.warn('[updates] Téléchargement différé.', error);
+    } finally {
+      downloading.current = false;
+    }
+  }, [applyReadyUpdate, enabled]);
+
   const checkForUpdates = useCallback(async (force = false) => {
-    if (!enabled || checking.current) return;
+    if (!enabled || checking.current || reloadInProgress.current) return;
     const now = Date.now();
     if (!force && now - lastCheckedAt.current < MIN_CHECK_INTERVAL_MS) return;
     lastCheckedAt.current = now;
     checking.current = true;
     try {
       const check = await Updates.checkForUpdateAsync();
-      if (!check.isAvailable) return;
-      const result = await Updates.fetchUpdateAsync();
-      if (result.isNew) setDownloaded(true);
+      updateAvailable.current = check.isAvailable;
+      if (check.isAvailable) await downloadAvailableUpdate();
     } catch (error) {
       if (__DEV__) console.warn('[updates] Vérification différée.', error);
     } finally {
       checking.current = false;
     }
-  }, [enabled]);
+  }, [downloadAvailableUpdate, enabled]);
 
   useEffect(() => {
     if (!enabled) return;
     const initialCheck = setTimeout(() => void checkForUpdates(), 0);
+    let wasActive = isForeground.current;
     const subscription = AppState.addEventListener('change', (state: AppStateStatus) => {
-      if (state === 'active') void checkForUpdates();
+      const resumed = state === 'active' && !wasActive;
+      wasActive = state === 'active';
+      isForeground.current = wasActive;
+      if (!resumed) return;
+
+      foregroundApplyRequested.current = true;
+      void applyReadyUpdate();
+      void checkForUpdates(true);
     });
     return () => {
       clearTimeout(initialCheck);
       subscription.remove();
     };
-  }, [checkForUpdates, enabled]);
+  }, [applyReadyUpdate, checkForUpdates, enabled]);
 
-  const restart = useCallback(async () => {
-    if (!enabled || getUpdateReloadBlockerCount() > 0) return;
-    try {
-      await Updates.reloadAsync();
-    } catch (error) {
-      if (__DEV__) console.warn('[updates] Redémarrage différé.', error);
-    }
-  }, [enabled]);
-
-  return { enabled, ready: downloaded || updateInfo.isUpdatePending, restart };
+  useEffect(() => {
+    if (!enabled) return;
+    return subscribeToUpdateReloadBlockers(() => {
+      if (getUpdateReloadBlockerCount() > 0) return;
+      void downloadAvailableUpdate();
+      void applyReadyUpdate();
+    });
+  }, [applyReadyUpdate, downloadAvailableUpdate, enabled]);
 }
 
 export function compareAppVersions(installed: string, minimum: string): number | null {

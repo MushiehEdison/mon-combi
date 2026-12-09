@@ -34,7 +34,16 @@ npm test
 
 ## Vérifier avant de pousser
 
-Lancer `npm run ci:check` pour vérifier la syntaxe et les clés dupliquées des workflows GitHub Actions, exécuter les tests des parseurs CI, puis le contrôle TypeScript, les clés i18n et la hausse de version requise par les changements natifs. `npm run ci:lint` permet de vérifier uniquement les workflows.
+Lancer `npm run ci:check` pour vérifier la syntaxe et les clés dupliquées des workflows GitHub Actions, tester les parseurs CI et le contrôle de chemins web, puis exécuter le contrôle TypeScript, les clés i18n et la hausse de version requise par les changements natifs. `npm run ci:lint` permet de vérifier uniquement les workflows.
+
+Après un export web local, vérifier que les liens de scripts, styles, polices et images utilisent le préfixe du site :
+
+```sh
+EXPO_BASE_URL=/mon-combi npx expo export --platform web --output-dir dist
+npm run check:web-export -- dist /mon-combi
+```
+
+Le contrôle accepte un dossier d’export différent et un autre préfixe en arguments. Il valide tous les fichiers HTML générés ainsi que `_expo`, `404.html` et `.nojekyll`; `ci:check` exécute aussi ce contrôle sur son petit export fixture sans construire l’application.
 
 Le compte de démonstration OTP local est configuré dans `supabase/config.toml` et ne doit pas être activé en production. Les trajets de démonstration sont uniquement dans [`supabase/dev/demo_trips.sql`](./supabase/dev/demo_trips.sql), jamais dans les données initiales de production. Pour activer le mode test local, ajoutez `EXPO_PUBLIC_DEV_BYPASS_AUTH=true` à votre `.env`; ne définissez jamais cette variable pour la production ou la prévisualisation.
 
@@ -81,7 +90,7 @@ Les Edge Functions reçoivent leurs clés serveur uniquement au déploiement. Le
 
 ## Web et Android
 
-Le workflow `.github/workflows/deploy-web.yml` exporte le site statique avec le préfixe dérivé `/<nom-du-dépôt>/`, puis publie sur GitHub Pages à chaque push vers `main` ou sur lancement manuel. Définir les secrets GitHub `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` et `EXPO_PUBLIC_MAPTILER_KEY`. L’export inclut `404.html` et `.nojekyll`.
+Le workflow `.github/workflows/deploy-web.yml` exporte le site statique avec `experiments.baseUrl` dérivé du dépôt Pages (`/<nom-du-dépôt>`, sans slash final), puis vérifie les chemins de tous les liens d’assets avant publication sur GitHub Pages. L’artefact Pages est le dossier `dist` complet, incluant `_expo`, `404.html` pour les accès directs/rafraîchissements de routes et `.nojekyll`. Le workflow publie à chaque push vers `main` ou sur lancement manuel. Définir les secrets GitHub `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` et `EXPO_PUBLIC_MAPTILER_KEY`.
 
 Le workflow `.github/workflows/android-apk.yml` génère le projet natif, signe l’APK release et crée/met à jour une GitHub Release sur un tag `v*` ou par lancement manuel. Configurer les secrets Android `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` et `ANDROID_KEY_PASSWORD`.
 

@@ -21,7 +21,9 @@ export function getUpdateReloadBlockerCount() {
 
 export function subscribeToUpdateReloadBlockers(listener: () => void) {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
 export function useUpdateReloadBlocker(key: string, blocked: boolean) {

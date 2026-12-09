@@ -1,19 +1,31 @@
 import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
+import { INTRO_SLIDES } from './intro-config';
 
-const SLIDE_ILLUSTRATIONS = [
-  { source: require('@/assets/images/illustrations/carpool.svg'), aspectRatio: 750 / 500 },
-  { source: require('@/assets/images/illustrations/carpool.svg'), aspectRatio: 750 / 500 },
-] as const;
+const illustrationFiles = require.context('../../../assets/images/illustrations', false, /\.svg$/i);
+const illustrationSources = new Map(
+  illustrationFiles.keys().map((key) => [key.replace(/^\.\//, ''), illustrationFiles(key)]),
+);
+const warnedMissingIllustrations = new Set<string>();
 
-export function IntroIllustration({ page, style }: { page: 0 | 1; style?: StyleProp<ViewStyle> }) {
-  const illustration = SLIDE_ILLUSTRATIONS[page];
+function getIllustrationSource(filename: string) {
+  const source = illustrationSources.get(filename);
+  if (source) return source;
 
+  if (__DEV__ && !warnedMissingIllustrations.has(filename)) {
+    warnedMissingIllustrations.add(filename);
+    console.warn(`[intro] Missing illustration "${filename}"; using the first slide illustration.`);
+  }
+
+  return illustrationSources.get(INTRO_SLIDES[0].illustration);
+}
+
+export function IntroIllustration({ illustration, style }: { illustration: string; style?: StyleProp<ViewStyle> }) {
   return <View style={[styles.container, style]}>
-    <View style={[styles.imageFrame, { aspectRatio: illustration.aspectRatio }]}>
+    <View style={[styles.imageFrame, { aspectRatio: 750 / 500 }]}>
       <Image
-        source={illustration.source}
+        source={getIllustrationSource(illustration)}
         style={styles.image}
         contentFit="contain"
         accessibilityLabel="Illustration : covoiturage entre deux villes"

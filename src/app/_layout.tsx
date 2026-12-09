@@ -2,6 +2,7 @@ import { Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold, Outfit_700Bold
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Href, router, Stack, useRootNavigationState, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { LogBox, Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -15,6 +16,7 @@ import * as Notifications from 'expo-notifications';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { AppUpdateNotices } from '@/components/updates/AppUpdateNotices';
 import { OfflineBanner } from '@/components/base';
+import { useUpdateReloadBlocker } from '@/services/update-reload-guard';
 import { useNetworkState } from 'expo-network';
 // DEV-BYPASS: remove before launch
 import { DevBypassBadge } from '@/dev/auth-bypass';
@@ -66,14 +68,21 @@ function NavigationGate() {
   return null;
 }
 function NavigationFrame() {
-  const { colors } = useTheme(); const { loading } = useSession(); const activeRoleHydrated = useActiveRole((s) => s.hydrated);
+  const { colors, resolved } = useTheme(); const { loading } = useSession(); const activeRoleHydrated = useActiveRole((s) => s.hydrated);
+  useUpdateReloadBlocker('app-navigation-hydration', loading || !activeRoleHydrated);
   const network = useNetworkState();
   const offline = network.isConnected === false || network.isInternetReachable === false;
   useEffect(() => { if (Platform.OS !== 'web' || typeof document === 'undefined') return; document.documentElement.style.height='100%'; document.body.style.height='100%'; document.body.style.minHeight='100vh'; document.body.style.margin='0'; document.body.style.backgroundColor=colors.background; }, [colors.background]);
-  return <AppUpdateNotices>{loading || !activeRoleHydrated
-    ? <View style={{ flex: 1, backgroundColor: colors.background }}>{offline ? <OfflineBanner /> : null}<SessionLoadingScreen /></View>
-    : <View style={{ flex:1, width:'100%', maxWidth:480, alignSelf:'center', backgroundColor:colors.background }}>{offline?<OfflineBanner />:null}<DevBypassBadge /><View style={{flex:1}}><Stack screenOptions={{ headerShown:false, animation:'slide_from_right', animationDuration:280 }} /></View></View>}
-  </AppUpdateNotices>;
+  return <>
+    <StatusBar style={resolved === 'sombre' ? 'light' : 'dark'} />
+    <AppUpdateNotices>
+      <View style={{ flex: 1, backgroundColor: colors.background }}>
+        {loading || !activeRoleHydrated
+          ? <View style={{ flex: 1, backgroundColor: colors.background }}>{offline ? <OfflineBanner /> : null}<SessionLoadingScreen /></View>
+          : <View style={{ flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: colors.background }}>{offline ? <OfflineBanner /> : null}<DevBypassBadge /><View style={{ flex: 1 }}><Stack screenOptions={{ headerShown: false, animation: 'slide_from_right', animationDuration: 280 }} /></View></View>}
+      </View>
+    </AppUpdateNotices>
+  </>;
 }
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({ Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold, Outfit_700Bold });

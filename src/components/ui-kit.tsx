@@ -4,6 +4,7 @@ import React from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { AppText, Panel } from '@/components/base';
+import { LOGO_SIZING } from '@/components/LogoMark';
 import { useTheme } from '@/theme/provider';
 import { elevation, radius, spacing } from '@/theme/tokens';
 
@@ -19,10 +20,10 @@ export function SquareButton({ Icon, label, onPress, size = 48, tone = 'surface'
 }
 
 /** Small logo tile: the Mon Combi car on a white rounded square. */
-export function BrandTile({ size = 44 }: { size?: number }) {
+export function BrandTile({ size = LOGO_SIZING.brandTile.size }: { size?: number }) {
   const { colors } = useTheme();
   return <View accessibilityRole="image" accessibilityLabel="Mon Combi" style={{ width: size, height: size, borderRadius: size * 0.32, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border }}>
-    <Image source={require('../assets/images/logo-car.png')} resizeMode="contain" style={{ width: size * 0.78, height: size * 0.78 }} />
+    <Image source={require('../assets/images/logo-car.png')} resizeMode="contain" style={{ width: size * LOGO_SIZING.brandTile.imageScale, height: size * LOGO_SIZING.brandTile.imageScale }} />
   </View>;
 }
 
