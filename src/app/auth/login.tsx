@@ -1,6 +1,7 @@
 import { Link, router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Eye, EyeOff } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { AppText, Button, Card, Screen, TextField } from '@/components/base';
 import { CameroonPhoneField } from '@/components/CameroonPhoneField';
@@ -52,7 +53,10 @@ export default function LoginScreen() {
         phone: normalized,
         password,
       });
-      if (signInError) throw signInError;
+      if (signInError) {
+        if (__DEV__) console.warn('[auth] signInWithPassword failed', { message: signInError.message, code: signInError.code });
+        throw signInError;
+      }
 
       const selectedRole = role ?? 'passenger';
       setRole(selectedRole);
@@ -88,29 +92,30 @@ export default function LoginScreen() {
               placeholder={t('auth.login.phonePlaceholder')}
               autoComplete="tel"
             />
-            <View style={styles.passwordGroup}>
-              <TextField
-                label={t('auth.password.label')}
-                placeholder={t('auth.password.placeholder')}
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry={!showPassword}
-                autoCapitalize="none"
-                autoCorrect={false}
-                autoComplete="current-password"
-                textContentType="password"
-              />
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t(showPassword ? 'auth.password.hide' : 'auth.password.show')}
-                onPress={() => setShowPassword(!showPassword)}
-                style={styles.passwordToggle}
-              >
-                <AppText variant="caption" style={{ color: colors.orangeText }}>
-                  {t(showPassword ? 'auth.password.hide' : 'auth.password.show')}
-                </AppText>
-              </Pressable>
-            </View>
+            <TextField
+              label={t('auth.password.label')}
+              placeholder={t('auth.password.placeholder')}
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry={!showPassword}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="current-password"
+              textContentType="password"
+              rightAccessory={
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t(showPassword ? 'auth.password.hide' : 'auth.password.show')}
+                  onPress={() => setShowPassword(!showPassword)}
+                  hitSlop={8}
+                  style={styles.passwordIconButton}
+                >
+                  {showPassword
+                    ? <EyeOff size={20} color={colors.textMuted} />
+                    : <Eye size={20} color={colors.textMuted} />}
+                </Pressable>
+              }
+            />
           </Card>
           {error ? (
             <AppText accessibilityRole="alert" style={{ color: colors.error }}>
@@ -118,7 +123,7 @@ export default function LoginScreen() {
             </AppText>
           ) : null}
           <Button onPress={submit} loading={busy} disabled={busy}>
-          {t('auth.login.submit')}
+            {t('auth.login.submit')}
           </Button>
           <View style={styles.supportLine}>
             <AppText style={{ color: colors.textMuted }}>{t('auth.login.forgotPassword')}</AppText>
@@ -127,9 +132,9 @@ export default function LoginScreen() {
                 accessibilityRole="link"
                 onPress={() => void Linking.openURL(supportContact)}
               >
-                  <AppText style={{ color: colors.orangeText }}>
-                    {t('auth.login.contactSupport')}
-                  </AppText>
+                <AppText style={{ color: colors.orangeText }}>
+                  {t('auth.login.contactSupport')}
+                </AppText>
               </Pressable>
             ) : (
               <AppText style={{ color: colors.orangeText }}>
@@ -158,13 +163,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     paddingTop: spacing.x5,
   },
-  passwordGroup: { gap: spacing.x1 },
-  passwordToggle: {
-    minHeight: 36,
-    alignSelf: 'flex-end',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.x2,
-  },
+  passwordIconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   supportLine: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.x1 },
   signupLink: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
 });

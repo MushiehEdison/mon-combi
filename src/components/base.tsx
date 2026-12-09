@@ -38,7 +38,7 @@ export function Button({ children, variant = 'primary', onPress, disabled, loadi
   </Pressable>;
 }
 
-export function TextField({ label, error, prefix, ...props }: TextInputProps & { label: string; error?: string; prefix?: string }) {
+export function TextField({ label, error, prefix, rightAccessory, ...props }: TextInputProps & { label: string; error?: string; prefix?: string; rightAccessory?: React.ReactNode }) {
   const { colors } = useTheme(); const [focused, setFocused] = React.useState(false);
   const inputStyle = [styles.input, { color: colors.text, backgroundColor: colors.surfaceMuted, borderColor: error ? colors.error : focused ? colors.orange : colors.surfaceMuted }, props.editable === false ? { color: colors.textMuted } : null, props.style];
   const inputProps = {
@@ -48,11 +48,20 @@ export function TextField({ label, error, prefix, ...props }: TextInputProps & {
     onBlur: (event: Parameters<NonNullable<TextInputProps['onBlur']>>[0]) => { setFocused(false); props.onBlur?.(event); },
     placeholderTextColor: `${colors.textMuted}99`,
   };
+  const accessoryInputStyle = [
+    styles.accessoryTextInput,
+    { color: colors.text },
+    props.editable === false ? { color: colors.textMuted } : null,
+    props.style,
+  ];
   return <View style={styles.fieldWrap}>
     <AppText variant="label" style={[styles.fieldLabel, { color: colors.textMuted }]}>{label}</AppText>
     {prefix ? <View style={[styles.prefixedInput, { backgroundColor: colors.surfaceMuted, borderColor: error ? colors.error : focused ? colors.orange : colors.surfaceMuted }]}>
       <AppText variant="label" style={{ color: colors.text, fontFamily: 'Outfit_600SemiBold' }}>{prefix}</AppText>
       <TextInput {...inputProps} style={[styles.prefixedTextInput, { color: colors.text }, props.editable === false ? { color: colors.textMuted } : null, props.style]} />
+    </View> : rightAccessory ? <View style={[styles.accessoryInput, { backgroundColor: colors.surfaceMuted, borderColor: error ? colors.error : focused ? colors.orange : colors.surfaceMuted }]}>
+      <TextInput {...inputProps} style={accessoryInputStyle} />
+      {rightAccessory}
     </View> : <TextInput {...inputProps} style={inputStyle} />}
     {error ? <AppText variant="caption" style={{ color: colors.error }}>{error}</AppText> : null}
   </View>;
@@ -105,6 +114,8 @@ const styles = StyleSheet.create({
   button: { minHeight: 54, borderRadius: radius.button, flexDirection: 'row', gap: spacing.x2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.x6 }, buttonCompact: { minHeight: 48, paddingHorizontal: spacing.x4, borderRadius: radius.chip },
   fieldWrap: { gap: spacing.x2 }, fieldLabel: { marginLeft: spacing.x1 },
   input: { height: 54, borderWidth: 1.5, borderRadius: radius.input, paddingHorizontal: spacing.x4, fontSize: typography.body, fontFamily: 'Outfit_400Regular' },
+  accessoryInput: { height: 54, borderWidth: 1.5, borderRadius: radius.input, paddingLeft: spacing.x4, paddingRight: spacing.x1, flexDirection: 'row', alignItems: 'center' },
+  accessoryTextInput: { flex: 1, height: '100%', padding: 0, fontSize: typography.body, fontFamily: 'Outfit_400Regular' },
   prefixedInput: { height: 54, borderWidth: 1.5, borderRadius: radius.input, paddingHorizontal: spacing.x4, flexDirection: 'row', alignItems: 'center', gap: spacing.x3 },
   prefixedTextInput: { flex: 1, height: '100%', padding: 0, fontSize: typography.body, fontFamily: 'Outfit_400Regular' },
   card: { borderRadius: radius.card, padding: spacing.x4, gap: spacing.x3 },

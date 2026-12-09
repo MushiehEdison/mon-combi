@@ -5,6 +5,7 @@ export type AuthErrorKey =
   | 'attempts'
   | 'signupDisabled'
   | 'invalidApiKey'
+  | 'phoneNotConfirmed'
   | 'invalidCredentials'
   | 'userAlreadyExists'
   | 'weakPassword'
@@ -75,6 +76,12 @@ export function getAuthErrorKey(error: unknown): AuthErrorKey {
     return 'signupDisabled';
   }
   if (
+    normalizedCode === 'phone_not_confirmed' ||
+    /phone.{0,30}not confirmed|not confirmed.{0,30}phone/i.test(normalizedMessage)
+  ) {
+    return 'phoneNotConfirmed';
+  }
+  if (
     normalizedCode === 'invalid_credentials' ||
     normalizedCode === 'invalid_login_credentials' ||
     /invalid credentials|incorrect (?:phone|password)|wrong password/i.test(normalizedMessage)
@@ -89,7 +96,7 @@ export function getAuthErrorKey(error: unknown): AuthErrorKey {
   }
   if (
     normalizedCode === 'weak_password' ||
-    /weak password|password.{0,30}(?:too short|minimum|at least 5)/i.test(normalizedMessage)
+    /weak password|password.{0,30}(?:too short|minimum|at least 6)/i.test(normalizedMessage)
   ) {
     return 'weakPassword';
   }

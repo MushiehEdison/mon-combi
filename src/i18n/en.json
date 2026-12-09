@@ -8,7 +8,7 @@
       "confirmPlaceholder": "Enter your password again",
       "show": "Show password",
       "hide": "Hide password",
-      "minimum": "At least 5 characters",
+      "minimum": "At least 6 characters",
       "mismatch": "Passwords do not match."
     },
     "signup": {
@@ -44,9 +44,11 @@
       "anonymousProviderDisabled": "This sign-in method is unavailable.",
       "invalidApiKey": "Sign-in is not configured correctly.",
       "signupDisabled": "Sign-ups are closed.",
+      "phoneNotConfirmed": "This phone number is not confirmed yet. Please contact support.",
       "invalidCredentials": "Incorrect phone number or password.",
       "userAlreadyExists": "An account already exists with this phone number.",
-      "weakPassword": "Password must contain at least 5 characters.",
+      "weakPassword": "Password must contain at least 6 characters.",
+      "accountActivationFailed": "The account could not be activated. Please try again later or contact support.",
       "passwordRequired": "Enter your password.",
       "generic": "Something went wrong. Please try again.",
       "driver": "Could not enable the driver account. Please try again.",

@@ -1,6 +1,7 @@
 import { Link, router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Eye, EyeOff } from 'lucide-react-native';
 import { AppText, Button, Card, Screen, TextField } from '@/components/base';
 import { CameroonPhoneField } from '@/components/CameroonPhoneField';
 // DEV-BYPASS: remove before launch
@@ -29,7 +30,7 @@ export default function SignupScreen() {
     const normalized=normalizeCameroonPhone(phone);
     const cleanEmail=email.trim()||undefined;
     if(!name.trim()||!normalized||!consent||!role){setError(t('auth.signup.validation'));return;}
-    if(password.length<5){setError(t('auth.errors.weakPassword'));return;}
+    if(password.length<6){setError(t('auth.errors.weakPassword'));return;}
     if(password!==confirmPassword){setError(t('auth.password.mismatch'));return;}
     if(cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)){setError(t('auth.signup.emailError'));return;}
     if(!supabase){setError(t('auth.configError'));return;}
@@ -40,10 +41,14 @@ export default function SignupScreen() {
         password,
         options:{data:{full_name:name.trim(),name:name.trim(),...(cleanEmail?{email:cleanEmail}:{})}},
       });
-      if(signupError) throw signupError;
+      if(signupError){
+        if(__DEV__) console.warn('[auth] signUp failed', {message:signupError.message,code:signupError.code});
+        throw signupError;
+      }
       if(!data.session){
-        const {error:signInError}=await supabase.auth.signInWithPassword({phone:normalized,password});
-        if(signInError) throw signInError;
+        if(__DEV__) console.warn('[auth] signUp returned no session; phone confirmation may still be enabled in the Supabase project settings.');
+        setError(t('auth.errors.accountActivationFailed'));
+        return;
       }
       if(role==='driver'){
         const {error:driverError}=await supabase.rpc('become_driver');
@@ -64,16 +69,16 @@ export default function SignupScreen() {
     <CameroonPhoneField label={t('auth.signup.phone')} value={phone} onChangeText={setPhone} placeholder={t('auth.signup.phonePlaceholder')} autoComplete="tel" />
     <TextField label={t('auth.signup.email')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
     <View style={styles.passwordGroup}>
-      <TextField label={t('auth.password.label')} placeholder={t('auth.password.placeholder')} value={password} onChangeText={setPassword} secureTextEntry={!showPassword} autoCapitalize="none" autoCorrect={false} autoComplete="new-password" textContentType="newPassword" />
-      <Pressable accessibilityRole="button" accessibilityLabel={t(showPassword?'auth.password.hide':'auth.password.show')} onPress={()=>setShowPassword(!showPassword)} style={styles.passwordToggle}><AppText variant="caption" style={{color:colors.orangeText}}>{t(showPassword?'auth.password.hide':'auth.password.show')}</AppText></Pressable>
+      <TextField label={t('auth.password.label')} placeholder={t('auth.password.placeholder')} value={password} onChangeText={setPassword} secureTextEntry={!showPassword} autoCapitalize="none" autoCorrect={false} autoComplete="new-password" textContentType="newPassword"
+        rightAccessory={<Pressable accessibilityRole="button" accessibilityLabel={t(showPassword?'auth.password.hide':'auth.password.show')} onPress={()=>setShowPassword(!showPassword)} hitSlop={8} style={styles.passwordIconButton}>{showPassword?<EyeOff size={20} color={colors.textMuted}/>:<Eye size={20} color={colors.textMuted}/>}</Pressable>} />
       <AppText variant="caption" style={{color:colors.textMuted}}>{t('auth.password.minimum')}</AppText>
     </View>
     <View style={styles.passwordGroup}>
-      <TextField label={t('auth.password.confirmLabel')} placeholder={t('auth.password.confirmPlaceholder')} value={confirmPassword} onChangeText={setConfirmPassword} secureTextEntry={!showConfirmPassword} autoCapitalize="none" autoCorrect={false} autoComplete="new-password" textContentType="newPassword" />
-      <Pressable accessibilityRole="button" accessibilityLabel={t(showConfirmPassword?'auth.password.hide':'auth.password.show')} onPress={()=>setShowConfirmPassword(!showConfirmPassword)} style={styles.passwordToggle}><AppText variant="caption" style={{color:colors.orangeText}}>{t(showConfirmPassword?'auth.password.hide':'auth.password.show')}</AppText></Pressable>
+      <TextField label={t('auth.password.confirmLabel')} placeholder={t('auth.password.confirmPlaceholder')} value={confirmPassword} onChangeText={setConfirmPassword} secureTextEntry={!showConfirmPassword} autoCapitalize="none" autoCorrect={false} autoComplete="new-password" textContentType="newPassword"
+        rightAccessory={<Pressable accessibilityRole="button" accessibilityLabel={t(showConfirmPassword?'auth.password.hide':'auth.password.show')} onPress={()=>setShowConfirmPassword(!showConfirmPassword)} hitSlop={8} style={styles.passwordIconButton}>{showConfirmPassword?<EyeOff size={20} color={colors.textMuted}/>:<Eye size={20} color={colors.textMuted}/>}</Pressable>} />
     </View></Card>
     <View style={styles.consentRow}><Pressable hitSlop={10} accessibilityRole="checkbox" accessibilityState={{checked:consent}} accessibilityLabel={t('auth.signup.consentLabel')} onPress={()=>setConsent(!consent)} style={[styles.checkbox,{borderColor:consent?colors.orange:colors.chip,backgroundColor:consent?colors.orange:colors.surface}]}>{consent?<AppText style={{color:colors.onOrange,lineHeight:18}}>✓</AppText>:null}</Pressable><AppText style={styles.consent}>{t('auth.signup.agree')} <Link href={'/legal/conditions' as Href} style={{color:colors.blue}}>{t('legal.terms.title')}</Link> {t('auth.signup.and')} <Link href={'/legal/confidentialite' as Href} style={{color:colors.blue}}>{t('legal.privacy.title')}</Link>.</AppText></View>
     {error?<AppText style={{color:colors.error}} accessibilityRole="alert">{error}</AppText>:null}<Button loading={busy} onPress={()=>void submit()} accessibilityLabel={t('auth.signup.submit')}>{t('auth.signup.submit')}</Button>
   <Pressable accessibilityRole="link" onPress={()=>router.push('/auth/login' as Href)} style={styles.existing}><AppText variant="label" style={{color:colors.orangeText}}>{t('auth.login.existing')}</AppText></Pressable></View></ScrollView></Screen>;
 }
-const styles=StyleSheet.create({screen:{paddingHorizontal:spacing.x4,paddingTop:spacing.x3},scroll:{paddingBottom:spacing.x8},content:{gap:spacing.x4,width:'100%',maxWidth:440,alignSelf:'center',paddingTop:spacing.x5},existing:{minHeight:48,alignItems:'center',justifyContent:'center'},consentRow:{flexDirection:'row',alignItems:'center',gap:spacing.x3},checkbox:{width:28,height:28,minHeight:28,borderWidth:2,borderRadius:9,alignItems:'center',justifyContent:'center'},consent:{flex:1},passwordGroup:{gap:spacing.x1},passwordToggle:{minHeight:36,alignSelf:'flex-end',justifyContent:'center',paddingHorizontal:spacing.x2}});
+const styles=StyleSheet.create({screen:{paddingHorizontal:spacing.x4,paddingTop:spacing.x3},scroll:{paddingBottom:spacing.x8},content:{gap:spacing.x4,width:'100%',maxWidth:440,alignSelf:'center',paddingTop:spacing.x5},existing:{minHeight:48,alignItems:'center',justifyContent:'center'},consentRow:{flexDirection:'row',alignItems:'center',gap:spacing.x3},checkbox:{width:28,height:28,minHeight:28,borderWidth:2,borderRadius:9,alignItems:'center',justifyContent:'center'},consent:{flex:1},passwordGroup:{gap:spacing.x1},passwordIconButton:{width:44,height:44,alignItems:'center',justifyContent:'center'}});

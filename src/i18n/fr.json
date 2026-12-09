@@ -174,7 +174,7 @@
       "confirmPlaceholder": "Saisissez à nouveau votre mot de passe",
       "show": "Afficher le mot de passe",
       "hide": "Masquer le mot de passe",
-      "minimum": "5 caractères minimum",
+      "minimum": "6 caractères minimum",
       "mismatch": "Les mots de passe ne correspondent pas."
     },
     "signup": {
@@ -210,9 +210,11 @@
       "anonymousProviderDisabled": "Cette méthode de connexion n’est pas disponible.",
       "invalidApiKey": "La connexion n’est pas configurée correctement.",
       "signupDisabled": "Les inscriptions sont fermées.",
+      "phoneNotConfirmed": "Ce numéro de téléphone n’est pas encore confirmé. Contactez le support.",
       "invalidCredentials": "Numéro de téléphone ou mot de passe incorrect.",
       "userAlreadyExists": "Un compte existe déjà avec ce numéro de téléphone.",
-      "weakPassword": "Le mot de passe doit contenir au moins 5 caractères.",
+      "weakPassword": "Le mot de passe doit contenir au moins 6 caractères.",
+      "accountActivationFailed": "Le compte n’a pas pu être activé. Réessayez plus tard ou contactez le support.",
       "passwordRequired": "Saisissez votre mot de passe.",
       "generic": "Une erreur est survenue. Réessayez.",
       "driver": "Impossible d’activer le compte conducteur. Réessayez.",
