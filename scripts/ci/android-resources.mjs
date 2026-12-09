@@ -21,14 +21,14 @@ function parseQuotedString(raw) {
 }
 
 export function resolveStringResource(reference, resourcesDump) {
-  const resourceName = reference.match(/^@(?:\+)?(?:(?:[\w.]+):)?string\/([\w.]+)/i)?.[1] ?? '';
+  const resourceName = reference.match(/^(?:@(?:\+)?(?:(?:[\w.]+):)?)?string\/([\w.]+)/i)?.[1] ?? '';
   const resourceId = reference.match(/^@?(0x[0-9a-f]+)/i)?.[1] ?? '';
   if (!resourceName && !resourceId) return '';
 
   const rows = resourcesDump.split(/\r?\n/);
   const resourceHeader = rows.findIndex((line) => (
     (resourceId && new RegExp(`\\bresource\\s+${resourceId}\\b`, 'i').test(line))
-    || (resourceName && new RegExp(`(?:^|[\\s:])string/${resourceName}\\b`, 'i').test(line))
+    || (resourceName && new RegExp(`(?:^|[\\s:])(?:string/)?${resourceName}\\b`, 'i').test(line))
   ));
   if (resourceHeader < 0) return '';
 
@@ -46,9 +46,35 @@ export function resolveStringResource(reference, resourcesDump) {
     }
     if (hasConfig && !isDefaultConfig) continue;
 
-    const value = line.match(/\(string(?:8)?\)\s*(.*)$/i)?.[1] ?? '';
+    const value = line.match(/\((?:string(?:8)?|typedvalue)\)\s*(.*)$/i)?.[1] ?? '';
     const parsed = parseQuotedString(value);
-    if (parsed) return parsed;
+    if (parsed || value.trim() === '""' || value.trim() === "''") return parsed;
   }
   return '';
+}
+
+export function parseApkanalyzerResourceValue(output) {
+  const value = output.trim();
+  if (!value) return '';
+
+  if (/^(?:@(?:0x|string\/)|0x[0-9a-f]+$|.*\b(?:error|failed|not found|unavailable)\b)/i.test(value)) {
+    return '';
+  }
+
+  const normalized = value
+    .replace(/^(?:string\/)?expo_runtime_version\s*[:=]\s*/i, '')
+    .replace(/^(?:resource\s+)?value(?:\s+for\s+resource)?\s*[:=]\s*/i, '')
+    .trim();
+  const quotedValue = normalized.match(/^(?:"(?:\\.|[^"])*"|'(?:\\.|[^'])*')$/);
+  if (quotedValue) return parseQuotedString(normalized);
+
+  const labeledValue = normalized.match(/^(?:resource\s+)?value(?:\s+for\s+resource)?\s*[:=]\s*(.+)$/i);
+  if (labeledValue) {
+    const labeled = labeledValue[1].trim();
+    return /^(?:"(?:\\.|[^"])*"|'(?:\\.|[^'])*')$/.test(labeled)
+      ? parseQuotedString(labeled)
+      : labeled;
+  }
+
+  return normalized;
 }

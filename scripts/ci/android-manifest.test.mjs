@@ -1,7 +1,10 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { extractExpoChannelName, parseAaptManifestMetadata } from './android-manifest.mjs';
-import { resolveStringResource } from './android-resources.mjs';
+import {
+  parseApkanalyzerResourceValue,
+  resolveStringResource,
+} from './android-resources.mjs';
 
 const manifestDump = fs.readFileSync(new URL('./fixtures/android-manifest.txt', import.meta.url), 'utf8');
 const resourcesDump = fs.readFileSync(new URL('./fixtures/android-resources.txt', import.meta.url), 'utf8');
@@ -28,6 +31,13 @@ describe('Android manifest and resource parsing', () => {
     (string8) "1.0.1"`;
 
     expect(resolveStringResource('@0x7f120077', localizedResources)).toBe('1.0.1');
+  });
+
+  it('resolves a resource by its string name and parses apkanalyzer output', () => {
+    expect(resolveStringResource('string/expo_runtime_version', resourcesDump)).toBe('1.0.1');
+    expect(parseApkanalyzerResourceValue('"1.0.1"\n')).toBe('1.0.1');
+    expect(parseApkanalyzerResourceValue('1.0.1\n')).toBe('1.0.1');
+    expect(parseApkanalyzerResourceValue('Resource not found')).toBe('');
   });
 
   it('reads metadata attributes regardless of their order', () => {

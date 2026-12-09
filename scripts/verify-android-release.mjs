@@ -6,7 +6,10 @@ import {
   parseAaptManifestMetadata,
   parseApkanalyzerManifestMetadata,
 } from './ci/android-manifest.mjs';
-import { resolveStringResource } from './ci/android-resources.mjs';
+import {
+  parseApkanalyzerResourceValue,
+  resolveStringResource,
+} from './ci/android-resources.mjs';
 import expoUpdatesChannel from './ci/expo-updates-channel.cjs';
 
 const apkPath = process.argv[2] ?? '';
@@ -57,6 +60,20 @@ function outputLines(result) {
   return `${result.stdout}\n${result.stderr}`.split(/\r?\n/);
 }
 
+function findExecutableOnPath(name) {
+  for (const directory of (process.env.PATH ?? '').split(path.delimiter)) {
+    if (!directory) continue;
+    const candidate = path.join(directory, name);
+    try {
+      fs.accessSync(candidate, fs.constants.X_OK);
+      if (fs.statSync(candidate).isFile()) return candidate;
+    } catch {
+      // Continue searching PATH.
+    }
+  }
+  return '';
+}
+
 function parseApkFingerprint(result) {
   const digestMarker = /\bcertificate\b.*?\bSHA\s*[-:]?\s*256\b.*?\bdigest\s*[:=]\s*/i;
   for (const line of outputLines(result)) {
@@ -89,10 +106,19 @@ const cmdlineToolDirectories = cmdlineToolsRoot && fs.existsSync(cmdlineToolsRoo
     .sort((left, right) => right.localeCompare(left, undefined, { numeric: true }))
     .map((directory) => path.join(cmdlineToolsRoot, directory, 'bin', 'apkanalyzer'))
   : [];
-const apkanalyzer = [
+const apkanalyzerCandidates = [
   ...cmdlineToolDirectories,
   cmdlineToolsRoot ? path.join(cmdlineToolsRoot, 'latest', 'bin', 'apkanalyzer') : '',
-].find((tool) => tool && fs.existsSync(tool)) ?? 'apkanalyzer';
+];
+const apkanalyzer = apkanalyzerCandidates.find((tool) => {
+  if (!tool) return false;
+  try {
+    fs.accessSync(tool, fs.constants.X_OK);
+    return fs.statSync(tool).isFile();
+  } catch {
+    return false;
+  }
+}) ?? findExecutableOnPath('apkanalyzer');
 
 record(
   'Android build-tools selection',
@@ -224,17 +250,60 @@ const referencedMetadata = [
   const value = manifestMetadata.get(name) ?? '';
   return value.startsWith('@') || /^0x[0-9a-f]+$/i.test(value);
 });
-let resourcesDump = '';
-if (referencedMetadata.length) {
-  let resourcesResult = runTool(aapt2, ['dump', 'resources', apkPath]);
-  if (resourcesResult.status !== 0) {
-    reportToolFailure('aapt2 resource dump', resourcesResult);
-    resourcesResult = runTool(aapt, ['dump', 'resources', apkPath]);
-  }
-  if (resourcesResult.status === 0) {
-    resourcesDump = resourcesResult.stdout;
+const resourceAttempts = [];
+const resourceDumps = [];
+const runtimeResourceReference = manifestMetadata.get(runtimeMetadataName) ?? '';
+const runtimeIsResource = runtimeResourceReference.startsWith('@')
+  || /^0x[0-9a-f]+$/i.test(runtimeResourceReference);
+let apkanalyzerRuntimeVersion = '';
+
+function runResourceCommand(tool, args, label) {
+  const command = JSON.stringify([tool, ...args]);
+  const result = runTool(tool, args);
+  resourceAttempts.push({ label, command, result });
+  return result;
+}
+
+if (runtimeIsResource) {
+  const analyzerArgs = [
+    'resources',
+    'value',
+    '--config',
+    'default',
+    apkPath,
+    'string/expo_runtime_version',
+  ];
+  if (apkanalyzer) {
+    const result = runResourceCommand(apkanalyzer, analyzerArgs, 'apkanalyzer resource value');
+    if (result.status === 0) apkanalyzerRuntimeVersion = parseApkanalyzerResourceValue(result.stdout);
   } else {
-    reportToolFailure('aapt resource dump', resourcesResult);
+    resourceAttempts.push({
+      label: 'apkanalyzer resource value',
+      command: JSON.stringify(['apkanalyzer', ...analyzerArgs]),
+      result: { status: null, stdout: '', stderr: 'apkanalyzer is not available on PATH or in cmdline-tools', error: 'unavailable' },
+    });
+  }
+}
+
+const otherReferencedMetadata = referencedMetadata.filter((name) => name !== runtimeMetadataName);
+if ((runtimeIsResource && !apkanalyzerRuntimeVersion) || otherReferencedMetadata.length) {
+  const aapt2Args = ['dump', 'resources', apkPath];
+  const aapt2Resources = runResourceCommand(aapt2, aapt2Args, 'aapt2 resource dump');
+  if (aapt2Resources.status === 0) resourceDumps.push(aapt2Resources.stdout);
+  else reportToolFailure('aapt2 resource dump', aapt2Resources);
+
+  const canResolveFromDump = (dump) => (
+    (runtimeIsResource && (
+      resolveStringResource(runtimeResourceReference, dump)
+      || resolveStringResource('string/expo_runtime_version', dump)
+    ))
+    || otherReferencedMetadata.some((name) => resolveStringResource(manifestMetadata.get(name) ?? '', dump))
+  );
+  if (!resourceDumps.some(canResolveFromDump)) {
+    const aaptArgs = ['dump', 'resources', apkPath];
+    const aaptResources = runResourceCommand(aapt, aaptArgs, 'aapt resource dump');
+    if (aaptResources.status === 0) resourceDumps.push(aaptResources.stdout);
+    else reportToolFailure('aapt resource dump', aaptResources);
   }
 }
 
@@ -242,7 +311,16 @@ function readMetadataValue(name) {
   const value = manifestMetadata.get(name) ?? '';
   if (!value) return '';
   if (!value.startsWith('@') && !/^0x[0-9a-f]+$/i.test(value)) return value;
-  return resolveStringResource(value, resourcesDump);
+  if (name === runtimeMetadataName && apkanalyzerRuntimeVersion) return apkanalyzerRuntimeVersion;
+  for (const resourcesDump of resourceDumps) {
+    const resolved = resolveStringResource(value, resourcesDump);
+    if (resolved) return resolved;
+    if (name === runtimeMetadataName) {
+      const byName = resolveStringResource('string/expo_runtime_version', resourcesDump);
+      if (byName) return byName;
+    }
+  }
+  return '';
 }
 
 const embeddedRuntimeVersion = readMetadataValue(runtimeMetadataName);
@@ -277,6 +355,36 @@ if (!embeddedRuntimeVersion) {
       ? updateMetadataBlocks.map(({ lines }) => lines.join('\n')).join('\n')
       : '<none>',
   );
+  if (runtimeMetadataPresent && runtimeIsResource) {
+    console.log('Runtime resource resolution diagnostics:');
+    for (const { label, command, result } of resourceAttempts) {
+      console.log(`${label} command argv: ${command}`);
+      console.log(`${label} exit: ${exitDescription(result)}`);
+      console.log(`${label} stderr:`);
+      console.log(result.stderr.trim() || '<empty>');
+    }
+
+    const resourceId = runtimeResourceReference.match(/0x[0-9a-f]+/i)?.[0] ?? '';
+    const diagnosticDump = resourceDumps.find((dump) => (
+      resourceId
+        ? dump.toLowerCase().includes(resourceId.toLowerCase())
+        : dump.toLowerCase().includes('expo_runtime_version')
+    )) ?? resourceDumps.find((dump) => dump.trim()) ?? '';
+    const diagnosticLines = diagnosticDump.split(/\r?\n/);
+    const contextIndex = diagnosticLines.findIndex((line) => (
+      resourceId
+        ? line.toLowerCase().includes(resourceId.toLowerCase())
+        : line.toLowerCase().includes('expo_runtime_version')
+    ));
+    console.log('Resource dump context (15 lines around the resource id):');
+    if (contextIndex < 0) {
+      console.log(diagnosticDump ? '<resource id not found in resources dump>' : '<no resources dump available>');
+    } else {
+      const first = Math.max(0, contextIndex - 7);
+      const last = Math.min(diagnosticLines.length, contextIndex + 8);
+      console.log(diagnosticLines.slice(first, last).join('\n'));
+    }
+  }
 }
 record(
   'APK Expo Updates runtime version',

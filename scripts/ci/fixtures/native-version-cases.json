@@ -1,0 +1,131 @@
+{
+  "scriptsOnlyPackageChange": {
+    "basePackage": {
+      "version": "1.0.0",
+      "dependencies": {
+        "expo": "~58.1.1",
+        "react-native": "0.88.1"
+      },
+      "overrides": {},
+      "scripts": {
+        "test": "vitest run"
+      }
+    },
+    "headPackage": {
+      "version": "1.0.1",
+      "dependencies": {
+        "expo": "~58.1.1",
+        "react-native": "0.88.1"
+      },
+      "overrides": {},
+      "scripts": {
+        "test": "vitest run scripts/ci"
+      }
+    },
+    "baseExpoConfig": {
+      "version": "1.0.1",
+      "plugins": ["expo-router"]
+    },
+    "headExpoConfig": {
+      "version": "1.0.1",
+      "plugins": ["expo-router"]
+    },
+    "changedPaths": ["package.json", "package-lock.json"],
+    "expectedPassed": true,
+    "expectedNativeChanges": []
+  },
+  "newDependencyWithoutVersionBump": {
+    "basePackage": {
+      "dependencies": {
+        "expo": "~58.1.1"
+      },
+      "overrides": {}
+    },
+    "headPackage": {
+      "dependencies": {
+        "expo": "~58.1.1",
+        "expo-camera": "~58.0.10"
+      },
+      "overrides": {}
+    },
+    "baseExpoConfig": {
+      "version": "1.0.1",
+      "plugins": ["expo-router"]
+    },
+    "headExpoConfig": {
+      "version": "1.0.1",
+      "plugins": ["expo-router"]
+    },
+    "changedPaths": ["package.json", "package-lock.json"],
+    "expectedPassed": false,
+    "expectedNativeChanges": ["package.json dependencies.expo-camera"]
+  },
+  "newDependencyWithVersionBump": {
+    "basePackage": {
+      "dependencies": {
+        "expo": "~58.1.1"
+      },
+      "overrides": {}
+    },
+    "headPackage": {
+      "dependencies": {
+        "expo": "~58.1.1",
+        "expo-camera": "~58.0.10"
+      },
+      "overrides": {}
+    },
+    "baseExpoConfig": {
+      "version": "1.0.1",
+      "plugins": ["expo-router"]
+    },
+    "headExpoConfig": {
+      "version": "1.0.2",
+      "plugins": ["expo-router"]
+    },
+    "changedPaths": ["package.json", "package-lock.json"],
+    "expectedPassed": true,
+    "expectedNativeChanges": ["package.json dependencies.expo-camera"]
+  },
+  "pluginChangeWithoutVersionBump": {
+    "basePackage": {
+      "dependencies": {},
+      "overrides": {}
+    },
+    "headPackage": {
+      "dependencies": {},
+      "overrides": {}
+    },
+    "baseExpoConfig": {
+      "version": "1.0.1",
+      "plugins": ["expo-router"]
+    },
+    "headExpoConfig": {
+      "version": "1.0.1",
+      "plugins": ["expo-router", "expo-camera"]
+    },
+    "changedPaths": ["app.json"],
+    "expectedPassed": false,
+    "expectedNativeChanges": ["Expo config.plugins"]
+  },
+  "versionFieldOnly": {
+    "basePackage": {
+      "dependencies": {},
+      "overrides": {}
+    },
+    "headPackage": {
+      "dependencies": {},
+      "overrides": {}
+    },
+    "baseExpoConfig": {
+      "version": "1.0.1",
+      "plugins": ["expo-router"]
+    },
+    "headExpoConfig": {
+      "version": "1.0.2",
+      "plugins": ["expo-router"]
+    },
+    "changedPaths": ["app.json"],
+    "expectedPassed": true,
+    "expectedNativeChanges": []
+  }
+}

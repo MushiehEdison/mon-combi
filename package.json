@@ -84,8 +84,9 @@
     "lint": "expo lint",
     "test": "vitest run",
     "check:i18n": "node scripts/check-i18n.mjs",
+    "check:native-version-bump": "node scripts/check-native-version-bump.mjs",
     "ci:lint": "node scripts/ci/lint-workflows.mjs",
-    "ci:check": "npm run ci:lint && vitest run scripts/ci && tsc --noEmit && npm run check:i18n"
+    "ci:check": "npm run ci:lint && vitest run scripts/ci && tsc --noEmit && npm run check:i18n && npm run check:native-version-bump"
   },
   "private": true
 }
