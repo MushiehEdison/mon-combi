@@ -62,13 +62,37 @@ function parseApkFingerprint(result) {
   return '';
 }
 
+function parseQuotedString(raw) {
+  const quote = raw[0];
+  if (quote !== '"' && quote !== "'") return '';
+
+  let value = '';
+  let escaped = false;
+  for (let index = 1; index < raw.length; index += 1) {
+    const character = raw[index];
+    if (escaped) {
+      value += character;
+      escaped = false;
+    } else if (character === '\\') {
+      escaped = true;
+    } else if (character === quote) {
+      return value;
+    } else {
+      value += character;
+    }
+  }
+  return '';
+}
+
 function parseXmlAttribute(line, attribute) {
   const raw = line.match(new RegExp(`\\bandroid:${attribute}\\b[^=]*=\\s*(.*)$`))?.[1]?.trim() ?? '';
-  return raw.match(/^["']([^"']*)["']/)?.[1] ?? raw.split(/[\s(]/, 1)[0] ?? '';
+  if (raw.startsWith('"') || raw.startsWith("'")) return parseQuotedString(raw);
+  return raw.split(/[\s(]/, 1)[0] ?? '';
 }
 
 function parseAaptManifestMetadata(manifestRows) {
   const metadata = new Map();
+  const blocks = [];
   for (let index = 0; index < manifestRows.length; index += 1) {
     const element = manifestRows[index].match(/^(\s*)E:\s*meta-data\b/);
     if (!element) continue;
@@ -81,15 +105,15 @@ function parseAaptManifestMetadata(manifestRows) {
       end += 1;
     }
 
-    const rows = manifestRows.slice(index + 1, end);
+    const block = manifestRows.slice(index, end);
+    const rows = block.slice(1);
     const nameRow = rows.find((line) => line.includes('android:name'));
     const name = parseXmlAttribute(nameRow ?? '', 'name');
-    if (!name) continue;
-
     const valueRow = rows.find((line) => line.includes('android:value'));
-    metadata.set(name, parseXmlAttribute(valueRow ?? '', 'value'));
+    if (name) metadata.set(name, parseXmlAttribute(valueRow ?? '', 'value'));
+    blocks.push({ name, lines: block });
   }
-  return metadata;
+  return { metadata, blocks };
 }
 
 function decodeXmlAttribute(value) {
@@ -114,13 +138,16 @@ function decodeXmlAttribute(value) {
 
 function parseApkanalyzerManifestMetadata(manifestXml) {
   const metadata = new Map();
+  const blocks = [];
   for (const element of manifestXml.matchAll(/<meta-data\b([^>]*)\/?>/gi)) {
     const attributes = element[1];
     const name = attributes.match(/\bandroid:name\s*=\s*(["'])(.*?)\1/i)?.[2] ?? '';
     const value = attributes.match(/\bandroid:value\s*=\s*(["'])(.*?)\1/i)?.[2] ?? '';
-    if (name) metadata.set(decodeXmlAttribute(name), decodeXmlAttribute(value));
+    const decodedName = decodeXmlAttribute(name);
+    if (decodedName) metadata.set(decodedName, decodeXmlAttribute(value));
+    blocks.push({ name: decodedName, lines: element[0].split(/\r?\n/) });
   }
-  return metadata;
+  return { metadata, blocks };
 }
 
 function resolveStringResource(reference, resourcesRows) {
@@ -140,8 +167,8 @@ function resolveStringResource(reference, resourcesRows) {
     section.push(resourcesRows[index]);
   }
   for (const line of section) {
-    if (!/\(string(?:8)?\)/i.test(line)) continue;
-    const quotedValue = line.match(/["']([^"']*)["']/)?.[1];
+    const stringValue = line.match(/\(string(?:8)?\)\s*(.*)$/i)?.[1] ?? '';
+    const quotedValue = parseQuotedString(stringValue);
     if (quotedValue) return quotedValue;
   }
   return '';
@@ -231,9 +258,9 @@ record('APK versionName', actualVersionName === expectedVersion, `actual=${actua
 
 const runtimeMetadataName = 'expo.modules.updates.EXPO_RUNTIME_VERSION';
 const updateUrlMetadataName = 'expo.modules.updates.EXPO_UPDATE_URL';
-const requestHeadersMetadataName = 'expo.modules.updates.UPDATES_CONFIGURATION_REQUEST_HEADERS';
+const requestHeadersMetadataName = 'expo.modules.updates.UPDATES_CONFIGURATION_REQUEST_HEADERS_KEY';
 const manifestMetadata = new Map();
-const manifestOutputs = [];
+const manifestMetadataBlocks = [];
 const manifestErrors = [];
 let manifestDumpSucceeded = false;
 
@@ -256,25 +283,26 @@ function reportToolFailure(label, result) {
 const aapt2ManifestResult = runTool(aapt2, [
   'dump',
   'xmltree',
-  apkPath,
   '--file',
   'AndroidManifest.xml',
-  '--values',
+  apkPath,
 ]);
-manifestOutputs.push(...outputLines(aapt2ManifestResult));
 if (aapt2ManifestResult.status === 0) {
   manifestDumpSucceeded = true;
-  mergeManifestMetadata(parseAaptManifestMetadata(aapt2ManifestResult.stdout.split(/\r?\n/)));
+  const parsedManifest = parseAaptManifestMetadata(aapt2ManifestResult.stdout.split(/\r?\n/));
+  mergeManifestMetadata(parsedManifest.metadata);
+  manifestMetadataBlocks.push(...parsedManifest.blocks);
 } else {
   reportToolFailure('aapt2 manifest dump', aapt2ManifestResult);
 }
 
 if (!manifestMetadata.get(runtimeMetadataName)) {
-  const aaptManifestResult = runTool(aapt, ['dump', 'xmltree', '--values', apkPath, 'AndroidManifest.xml']);
-  manifestOutputs.push(...outputLines(aaptManifestResult));
+  const aaptManifestResult = runTool(aapt, ['dump', 'xmltree', apkPath, 'AndroidManifest.xml']);
   if (aaptManifestResult.status === 0) {
     manifestDumpSucceeded = true;
-    mergeManifestMetadata(parseAaptManifestMetadata(aaptManifestResult.stdout.split(/\r?\n/)));
+    const parsedManifest = parseAaptManifestMetadata(aaptManifestResult.stdout.split(/\r?\n/));
+    mergeManifestMetadata(parsedManifest.metadata);
+    manifestMetadataBlocks.push(...parsedManifest.blocks);
   } else {
     reportToolFailure('aapt manifest dump', aaptManifestResult);
   }
@@ -282,10 +310,11 @@ if (!manifestMetadata.get(runtimeMetadataName)) {
 
 if (!manifestMetadata.get(runtimeMetadataName)) {
   const apkanalyzerResult = runTool(apkanalyzer, ['manifest', 'print', apkPath]);
-  manifestOutputs.push(...outputLines(apkanalyzerResult));
   if (apkanalyzerResult.status === 0) {
     manifestDumpSucceeded = true;
-    mergeManifestMetadata(parseApkanalyzerManifestMetadata(apkanalyzerResult.stdout));
+    const parsedManifest = parseApkanalyzerManifestMetadata(apkanalyzerResult.stdout);
+    mergeManifestMetadata(parsedManifest.metadata);
+    manifestMetadataBlocks.push(...parsedManifest.blocks);
   } else {
     reportToolFailure('apkanalyzer manifest print', apkanalyzerResult);
   }
@@ -323,6 +352,8 @@ function readMetadataValue(name) {
 const embeddedRuntimeVersion = readMetadataValue(runtimeMetadataName);
 const updateUrl = readMetadataValue(updateUrlMetadataName);
 const requestHeaders = readMetadataValue(requestHeadersMetadataName);
+const normalizedRequestHeaders = requestHeaders.replace(/\\(["'])/g, '$1');
+const channelName = normalizedRequestHeaders.match(/["']expo-channel-name["']\s*:\s*["']([^"']+)["']/i)?.[1] ?? '';
 const runtimeMetadataPresent = manifestMetadata.has(runtimeMetadataName);
 let runtimeDetails;
 if (!runtimeMetadataPresent && manifestDumpSucceeded) {
@@ -336,13 +367,21 @@ if (!runtimeMetadataPresent && manifestDumpSucceeded) {
   runtimeDetails = `actual=${embeddedRuntimeVersion}; expected=${expectedVersion || '<unavailable>'}`;
 }
 runtimeDetails += `; EXPO_UPDATE_URL=${updateUrl || '<not present/unreadable>'}`;
-runtimeDetails += `; channel request header (UPDATES_CONFIGURATION_REQUEST_HEADERS)=${requestHeaders || '<not present/unreadable>'}`;
+runtimeDetails += `; channel request header (UPDATES_CONFIGURATION_REQUEST_HEADERS_KEY)=${requestHeaders || '<not present/unreadable>'}`;
+runtimeDetails += `; expo-channel-name=${channelName || '<not present>'}`;
 if (manifestErrors.length) runtimeDetails += `; ${manifestErrors.join('; ')}`;
 
 if (!embeddedRuntimeVersion) {
-  const runtimeLines = manifestOutputs.filter((line) => /expo\.modules\.updates/i.test(line));
-  console.log('Manifest output lines mentioning "expo.modules.updates":');
-  console.log(runtimeLines.length ? runtimeLines.join('\n') : '<none>');
+  const updateMetadataBlocks = manifestMetadataBlocks.filter(({ name, lines }) => (
+    name.startsWith('expo.modules.updates.')
+    || lines.some((line) => /expo\.modules\.updates/i.test(line))
+  ));
+  console.log('Full expo-updates meta-data blocks (name and value lines):');
+  console.log(
+    updateMetadataBlocks.length
+      ? updateMetadataBlocks.map(({ lines }) => lines.join('\n')).join('\n')
+      : '<none>',
+  );
 }
 record(
   'APK Expo Updates runtime version',
