@@ -21,7 +21,11 @@ insert into public.config (key, value) values
   ('min_seats_pro', '3'::jsonb),
   ('cancel_hours_before', '3'::jsonb),
   ('whatsapp_number', to_jsonb('+237657057349'::text)),
-  ('currency', to_jsonb('XAF'::text))
+  ('currency', to_jsonb('XAF'::text)),
+  ('min_app_version', to_jsonb('1.0.0'::text)),
+  ('latest_app_version', to_jsonb('1.0.0'::text)),
+  ('apk_download_url', to_jsonb(''::text)),
+  ('maintenance_message', to_jsonb(''::text))
 on conflict (key) do update
 set value = excluded.value,
     updated_at = now();

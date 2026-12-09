@@ -44,3 +44,5 @@ example
 /ios
 /android
 supabase/.secrets.local
+*.jks
+keystore.b64

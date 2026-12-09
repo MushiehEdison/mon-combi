@@ -18,12 +18,14 @@ import { useConfig } from '@/features/passenger/data';
 import { useDriverProfile, useDriverTrips, useDriverVehicle } from '@/features/driver/data';
 import { useDriverEarnings } from '@/features/payments/data';
 import { formatMoney } from '@/utils/format';
+import { useUpdateReloadBlocker } from '@/services/update-reload-guard';
 // DEV-BYPASS: remove before launch
 import { DevBypassExitButton, switchDevBypassRole, updateDevProfile } from '@/dev/auth-bypass';
 const THEME_MODES: { mode: ThemeMode; Icon: LucideIcon }[] = [{ mode: 'clair', Icon: Sun }, { mode: 'sombre', Icon: Moon }, { mode: 'système', Icon: Smartphone }];
 export function AccountSettings({role}:{role:ActiveRole}){
  const{t}=useTranslation();const{colors,mode,setMode}=useTheme();const{profile,refreshProfile,signOut,fakeSession}=useSession();const setRole=useActiveRole(s=>s.setActiveRole);const queryClient=useQueryClient();
  const[name,setName]=useState(profile?.full_name??'');const[email,setEmail]=useState(profile?.email??'');const[busy,setBusy]=useState(false);const[message,setMessage]=useState('');const[logoutConfirm,setLogoutConfirm]=useState(false);
+ useUpdateReloadBlocker('account-settings-form', busy || name !== (profile?.full_name ?? '') || email !== (profile?.email ?? '') || logoutConfirm);
  const configQuery=useConfig();
  // DEV-BYPASS: remove before launch
  const save=async()=>{if(!profile)return;setBusy(true);setMessage('');try{if(fakeSession){updateDevProfile({full_name:name.trim(),email:email.trim()||null});setMessage(t('auth.settings.savedSimulated'));return;}if(!supabase)return;const{error}=await supabase.from('profiles').update({full_name:name.trim(),email:email.trim()||null}).eq('id',profile.id);if(error)throw error;await refreshProfile();setMessage(t('auth.settings.saved'));}catch{setMessage(t('auth.errors.connection'));}finally{setBusy(false);}};

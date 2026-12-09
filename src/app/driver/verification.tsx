@@ -12,6 +12,7 @@ import { DRIVER_VERIFICATION_EXPECTED_WAIT } from '@/config/driver';
 import { useSession } from '@/providers/SessionProvider';
 import { useTheme } from '@/theme/provider';
 import { spacing, lineWidth, componentSizes } from '@/theme/tokens';
+import { useUpdateReloadBlocker } from '@/services/update-reload-guard';
 
 type StepState = 'done' | 'current' | 'blocked';
 
@@ -25,6 +26,7 @@ export default function DriverVerificationRoute() {
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState(false);
+  useUpdateReloadBlocker('driver-verification-submit', busy);
   const ownerId = fakeSession?.profile.id ?? user?.id;
 
   if (driver.isLoading || vehicle.isLoading || documents.isLoading) {

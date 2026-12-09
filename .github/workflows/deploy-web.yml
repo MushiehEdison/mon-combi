@@ -1,8 +1,9 @@
-name: Deploy web to GitHub Pages
+name: Deploy web
 
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -10,35 +11,80 @@ permissions:
   id-token: write
 
 concurrency:
-  group: github-pages
+  group: deploy-web-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
+    outputs:
+      external_target: ${{ steps.target.outputs.enabled }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4.2.2
+      - id: target
+        env:
+          RELEASES_REPO: ${{ secrets.RELEASES_REPO }}
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if [ -n "$RELEASES_REPO" ] && [ -n "$RELEASES_TOKEN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@v4.4.0
         with:
-          node-version: 24
+          node-version: 22
           cache: npm
       - run: npm ci
       - name: Export static web app
         env:
-          EXPO_BASE_URL: /mon-combi/
           EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
           EXPO_PUBLIC_MAPTILER_KEY: ${{ secrets.EXPO_PUBLIC_MAPTILER_KEY }}
+          EXPO_UPDATES_CHANNEL: preview
+          RELEASES_REPO: ${{ secrets.RELEASES_REPO }}
         run: |
-          npx expo export --platform web
+          set -eu
+          base_repository="${RELEASES_REPO:-$GITHUB_REPOSITORY}"
+          EXPO_BASE_URL="/${base_repository##*/}/"
+          export EXPO_BASE_URL
+          npx expo export --platform web --output-dir dist
           cp dist/index.html dist/404.html
-          printf '## Web export size\n\n`%s`\n' "$(du -sh dist | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+          : > dist/.nojekyll
+          printf 'Static export completed: %s\n' "$(du -sh dist | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "${RELEASES_REPO:-}" ]; then
+            echo "Web site URL: https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY##*/}/" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/configure-pages@v5.0.0
+        if: ${{ steps.target.outputs.enabled != 'true' }}
       - uses: actions/upload-pages-artifact@v3.0.1
+        if: ${{ steps.target.outputs.enabled != 'true' }}
         with:
           path: dist
+      - name: Deploy to public target repository when configured
+        if: ${{ steps.target.outputs.enabled == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          RELEASES_REPO: ${{ secrets.RELEASES_REPO }}
+        run: |
+          set -eu
+          target_dir="$(mktemp -d)"
+          trap 'rm -rf "$target_dir"' EXIT
+          gh repo clone "$RELEASES_REPO" "$target_dir"
+          git -C "$target_dir" checkout --orphan gh-pages
+          git -C "$target_dir" rm -rf . >/dev/null 2>&1 || true
+          cp -R dist/. "$target_dir/"
+          git -C "$target_dir" config user.name "github-actions[bot]"
+          git -C "$target_dir" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$target_dir" add --all
+          git -C "$target_dir" commit -m "Deploy web from ${GITHUB_SHA}"
+          git -C "$target_dir" push --force origin gh-pages
+          owner="${RELEASES_REPO%%/*}"
+          repo="${RELEASES_REPO##*/}"
+          echo "Web site deployment target: https://${owner}.github.io/${repo}/" >> "$GITHUB_STEP_SUMMARY"
 
-  deploy:
+  deploy-pages:
+    if: ${{ needs.build.outputs.external_target != 'true' }}
     needs: build
     runs-on: ubuntu-latest
     environment:
@@ -47,3 +93,7 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4.0.5
+      - name: Summarize public URL
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: echo "Web site: ${PAGE_URL}" >> "$GITHUB_STEP_SUMMARY"

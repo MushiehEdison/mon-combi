@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { routeWithOpenRouteService, type RouteMode, type RouteResponse } from './_shared/routing-provider.ts';
+import { fetchWithTimeout, readTextWithLimit } from '../_shared/http.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -38,11 +39,18 @@ Deno.serve(async (request) => {
   const url = Deno.env.get('SUPABASE_URL');
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? Deno.env.get('SUPABASE_PUBLISHABLE_KEY');
   if (!token || !url || !anonKey) return json({ error: 'unauthorized' }, 401);
-  const client = createClient(url, anonKey, { auth: { autoRefreshToken: false, persistSession: false } });
+  const client = createClient(url, anonKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+    global: { fetch: fetchWithTimeout },
+  });
   const { data: { user }, error: authError } = await client.auth.getUser(token);
   if (authError || !user) return json({ error: 'unauthorized' }, 401);
   let payload: unknown;
-  try { payload = await request.json(); } catch { return json({ error: 'invalid_json' }, 400); }
+  try {
+    const rawBody = await readTextWithLimit(request, 16_384);
+    if (rawBody === null) return json({ error: 'invalid_input' }, 413);
+    payload = JSON.parse(rawBody);
+  } catch { return json({ error: 'invalid_json' }, 400); }
   if (typeof payload !== 'object' || payload === null || !('mode' in payload)) return json({ error: 'invalid_input' }, 400);
   const input = payload as { coordinates?: unknown; from?: unknown; to?: unknown; stops?: unknown; mode: unknown };
   if ('stops' in input && !Array.isArray(input.stops)) return json({ error: 'invalid_input' }, 400);

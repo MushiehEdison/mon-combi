@@ -16,6 +16,7 @@ import type { PaymentMethod, PaymentStatus } from '@/types/database';
 // DEV-BYPASS: remove before launch
 import { getDemoPayment, simulateDemoPayment } from '@/dev/auth-bypass';
 import { useSession } from '@/providers/SessionProvider';
+import { useUpdateReloadBlocker } from '@/services/update-reload-guard';
 
 type PaymentState = { status: PaymentStatus; createdAt: string; expiresAt: string; providerReference: string | null };
 type PaymentInitiation = { paymentId: string; status: PaymentStatus; amount: number; instructions: string };
@@ -61,6 +62,11 @@ export default function PassengerPaymentRoute() {
       return data as PaymentState;
     },
   });
+  useUpdateReloadBlocker(
+    'payment-flow',
+    busy || confirming || Boolean(phone) || details.isLoading || context.isLoading
+      || Boolean(activePaymentId && paymentState.data?.status === 'en_attente'),
+  );
 
   useEffect(() => {
     if (!activePaymentId || paymentState.data?.status !== 'en_attente') return;

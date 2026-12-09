@@ -10,6 +10,7 @@ import { DOUALA_CENTER, distanceInKilometers } from '@/features/map/points';
 import { useTheme } from '@/theme/provider';
 import { spacing } from '@/theme/tokens';
 import { useTranslation } from 'react-i18next';
+import { useUpdateReloadBlocker } from '@/services/update-reload-guard';
 
 const RECENT_KEY = 'mon-combi-recent-destinations';
 const CITY_CENTERS = { Douala: DOUALA_CENTER, 'Yaoundé': { latitude: 3.866, longitude: 11.517 } } as const;
@@ -23,6 +24,7 @@ export default function PassengerSearchScreen() {
   const { data, isFetching, isError, error } = usePlaceSearch(debounced, savedOrigin);
   const setDestination = usePassengerSearch((state) => state.setDestination);
   const isConfigured = Boolean(process.env.EXPO_PUBLIC_MAPTILER_KEY);
+  useUpdateReloadBlocker('passenger-search-form', Boolean(query.trim()));
   useEffect(() => { let alive = true; void AsyncStorage.getItem(RECENT_KEY).then((value) => { if (alive && value) { try { setRecent(JSON.parse(value) as PlaceResult[]); } catch { setRecent([]); } } }); return () => { alive = false; }; }, []);
   const selectingRecent = query.trim().length < 2;
   const results = useMemo(() => data ?? [], [data]);

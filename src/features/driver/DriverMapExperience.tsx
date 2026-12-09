@@ -36,6 +36,7 @@ import { formatDate, formatDistance, formatMoney, formatTime, getDoualaDay } fro
 import { distanceAlongRouteMeters, distanceToRouteMeters, getNextRouteStep, splitRouteAtCoordinate } from '@/services/route-geometry';
 import { driverAction, useDriverProfile, useDriverRequestFeed, useDriverTripPassengers, useDriverTrips } from './data';
 import { getWaitingCounts, groupNearbyDemand, isActiveDriverTrip } from './demand';
+import { useUpdateReloadBlocker } from '@/services/update-reload-guard';
 
 type DestinationFilter = 'Toutes' | 'Douala' | 'Yaoundé';
 type TimeFilter = 'anytime' | 'today' | 'tomorrow';
@@ -67,6 +68,7 @@ export function DriverMapExperience() {
     () => trips.data?.find(isActiveDriverTrip),
     [trips.data],
   );
+  useUpdateReloadBlocker('active-driver-trip', trips.isLoading || activeTrip?.status === 'en_cours');
   useEffect(() => {
     if (activeTrip?.status !== 'en_cours' || fakeSession) return;
     return subscribeToDriverPosition(setTrackedPosition);

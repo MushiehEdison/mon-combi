@@ -8,6 +8,7 @@ import { useSession } from '@/providers/SessionProvider';
 import { supabase } from '@/services/supabase';
 import { useTheme } from '@/theme/provider';
 import { radius, spacing } from '@/theme/tokens';
+import { useUpdateReloadBlocker } from '@/services/update-reload-guard';
 
 export default function DeleteAccountSettingsRoute() {
   const { t } = useTranslation();
@@ -17,6 +18,7 @@ export default function DeleteAccountSettingsRoute() {
   const [result, setResult] = useState('');
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState(false);
+  useUpdateReloadBlocker('delete-account-form', busy || confirm);
   const submit = async () => {
     setBusy(true);
     setConfirm(false);

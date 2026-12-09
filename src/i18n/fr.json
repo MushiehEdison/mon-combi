@@ -980,5 +980,15 @@
     "etaMinutes": "Arrivée estimée dans {{minutes}} min",
     "etaApproximateMinutes": "Arrivée estimée à environ {{minutes}} min",
     "locationUnavailable": "Position indisponible pour le moment."
+  },
+  "appUpdates": {
+    "ready": "Mise à jour prête",
+    "restart": "Redémarrer",
+    "restartBlocked": "Terminez votre action avant de redémarrer l’application.",
+    "requiredTitle": "Mise à jour requise",
+    "requiredBody": "Une nouvelle version de Mon Combi est nécessaire pour continuer.",
+    "download": "Télécharger la nouvelle version",
+    "maintenance": "Information importante",
+    "maintenanceDismiss": "Fermer"
   }
 }

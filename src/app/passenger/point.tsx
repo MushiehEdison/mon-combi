@@ -25,6 +25,7 @@ import { usePassengerPaymentDetails } from '@/features/payments/data';
 // DEV-BYPASS: remove before launch
 import { updateDemoRequestStatus } from '@/dev/auth-bypass';
 import { useSession } from '@/providers/SessionProvider';
+import { useUpdateReloadBlocker } from '@/services/update-reload-guard';
 
 const statuses = ['en_attente', 'confirmee', 'payee', 'en_cours', 'terminee'] as const;
 export default function PassengerPointRoute() {
@@ -32,6 +33,10 @@ export default function PassengerPointRoute() {
   const query = useActiveRequest(); const [busy, setBusy] = useState(false); const [confirmCancel,setConfirmCancel]=useState(false); const [cancelError,setCancelError]=useState(false); const [callError,setCallError]=useState(false);
   const cancelled=useLatestCancelledRequest();
   const request = query.data;
+  useUpdateReloadBlocker(
+    'passenger-active-trip',
+    busy || confirmCancel || query.isLoading || request?.status === 'payee' || request?.status === 'en_cours',
+  );
   const paid=Boolean(request&&['payee','en_cours'].includes(request.status)&&request.trip_id);
   const paymentDetails=usePassengerPaymentDetails(request?.id,paid);
   // DEV-BYPASS: remove before launch

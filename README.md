@@ -4,7 +4,7 @@ Application mobile Expo/React Native pour mettre en relation passagers et conduc
 
 ## Prérequis
 
-- Node.js 24 et npm
+- Node.js 22 et npm
 - Expo CLI fourni par le projet (`npx expo ...`)
 - Un projet Supabase avec migrations appliquées
 - Une clé publique MapTiler pour les cartes et la recherche d’adresses
@@ -32,7 +32,7 @@ npm run lint
 npm test
 ```
 
-Le compte de démonstration OTP local est configuré dans `supabase/config.toml` et ne doit pas être activé en production.
+Le compte de démonstration OTP local est configuré dans `supabase/config.toml` et ne doit pas être activé en production. Les trajets de démonstration sont uniquement dans [`supabase/dev/demo_trips.sql`](./supabase/dev/demo_trips.sql), jamais dans les données initiales de production. Pour activer le mode test local, ajoutez `EXPO_PUBLIC_DEV_BYPASS_AUTH=true` à votre `.env`; ne définissez jamais cette variable pour la production ou la prévisualisation.
 
 ## Architecture
 
@@ -62,11 +62,11 @@ supabase db push
 Déployer les fonctions (les secrets sont définis séparément dans le gestionnaire Supabase, jamais dans Git) :
 
 ```sh
-supabase functions deploy route
-supabase functions deploy payment-session
-supabase functions deploy payment_webhook --no-verify-jwt
-supabase functions deploy push-notification --no-verify-jwt
-supabase functions deploy cancel-unfilled-trips --no-verify-jwt
+npx supabase functions deploy route --use-api
+npx supabase functions deploy payment-session --use-api
+npx supabase functions deploy payment_webhook --use-api
+npx supabase functions deploy push-notification --use-api
+npx supabase functions deploy cancel-unfilled-trips --use-api
 ```
 
 Secrets côté fonctions : `ORS_API_KEY`, `CRON_SECRET`, `EXPO_PUSH_WEBHOOK_SECRET` et `PAYMENT_WEBHOOK_SECRET`. Supabase fournit aussi les secrets de service `SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY` aux fonctions. Configurer le webhook de notifications Supabase pour appeler `push-notification` avec `Authorization: Bearer <EXPO_PUSH_WEBHOOK_SECRET>`. Le fournisseur de paiement doit envoyer le webhook signé attendu par `payment_webhook`. Les numéros de paiement manuel `payment_manual_mtn_number` et `payment_manual_orange_number` sont des entrées de la table `config`.
@@ -77,11 +77,17 @@ Les Edge Functions reçoivent leurs clés serveur uniquement au déploiement. Le
 
 ## Web et Android
 
-Le workflow `.github/workflows/deploy-web.yml` exporte le site statique avec le préfixe `/mon-combi/` et publie sur GitHub Pages à chaque push vers `main`. Définir les secrets GitHub `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` et `EXPO_PUBLIC_MAPTILER_KEY`.
+Le workflow `.github/workflows/deploy-web.yml` exporte le site statique avec le préfixe dérivé `/<nom-du-dépôt>/`, puis publie sur GitHub Pages à chaque push vers `main` ou sur lancement manuel. Définir les secrets GitHub `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` et `EXPO_PUBLIC_MAPTILER_KEY`. L’export inclut `404.html` et `.nojekyll`.
 
-Le workflow `.github/workflows/android-apk.yml` génère le projet natif puis signe un APK release. Configurer les secrets GitHub `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` et `ANDROID_KEY_PASSWORD`. L’APK est publié comme artefact Actions (rétention de 30 jours).
+Le workflow `.github/workflows/android-apk.yml` génère le projet natif, signe l’APK release et crée/met à jour une GitHub Release sur un tag `v*` ou par lancement manuel. Configurer les secrets Android `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` et `ANDROID_KEY_PASSWORD`.
 
-EAS Build est une alternative hébergée : configurer le propriétaire et l’identifiant de projet Expo, ajouter les identifiants Android à EAS, puis exécuter `npx eas-cli@latest build --platform android --profile production`.
+Les mises à jour JavaScript natives utilisent EAS Update. Configurer `EXPO_TOKEN` comme secret GitHub; le workflow publie sur le canal `production` après les vérifications, lors d’un changement de code ou d’assets. Les changements natifs exigent une hausse de `expo.version` dans `app.json` et un nouvel APK. Après l’ajout d’`expo-updates`, installer une nouvelle version native avant la première OTA.
+
+Secrets GitHub Actions requis : `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_MAPTILER_KEY`, `EXPO_TOKEN`, `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` et `ANDROID_KEY_PASSWORD`. Les trois variables `EXPO_PUBLIC_*` sont nécessaires aux bundles web et OTA; les quatre secrets Android servent aux builds signés. Aucun GitHub Actions repository variable n’est requis.
+
+Les secrets optionnels `RELEASES_REPO` (format `owner/repo`) et `RELEASES_TOKEN` déplacent le site et les téléchargements APK vers une autre cible publique. Pour le web, le workflow publie le dossier construit sur sa branche `gh-pages`; activez GitHub Pages sur cette branche dans le dépôt cible. Si l’un des deux secrets manque, le site et les releases restent dans le dépôt courant. La cible publique doit accorder au jeton le droit d’écrire le contenu et les releases.
+
+EAS Build hébergé : `npx eas-cli@latest build --platform android --profile production`. Les profils `preview` et `production` fournissent les canaux correspondants; le profil `development` reste un development client.
 
 ## Test manuel de bout en bout
 

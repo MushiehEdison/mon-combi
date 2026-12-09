@@ -18,6 +18,7 @@ import { useSession } from '@/providers/SessionProvider';
 import { useTheme } from '@/theme/provider';
 import { componentSizes, lineWidth, radius, spacing } from '@/theme/tokens';
 import type { DocumentType } from '@/types/database';
+import { useUpdateReloadBlocker } from '@/services/update-reload-guard';
 
 const consentKey=(id:string)=>`mon-combi.driver-documents-consent.${id}`;
 // DEV-BYPASS: remove before launch
@@ -25,6 +26,7 @@ const simulatedDocumentPreviews=new Map<string,string>();
 export default function DriverDocumentsRoute(){
  const{t}=useTranslation();const{colors}=useTheme();const{user,fakeSession}=useSession();const client=useQueryClient();const documents=useDriverDocuments();const profile=useDriverProfile();const vehicle=useDriverVehicle();
  const[consentChecked,setConsentChecked]=useState(false);const[consented,setConsented]=useState(false);const[consentStorageError,setConsentStorageError]=useState(false);const[progress,setProgress]=useState<Record<string,number>>({});const[errors,setErrors]=useState<Record<string,string>>({});const[submitBusy,setSubmitBusy]=useState(false);const[submitError,setSubmitError]=useState('');
+ useUpdateReloadBlocker('driver-documents-form', submitBusy || (!consented && consentChecked) || Object.values(progress).some(value => value > 0));
  const retryFiles=useRef(new Map<DocumentType,LocalUpload>());
  useEffect(()=>{if(!user)return;void AsyncStorage.getItem(consentKey(user.id)).then(value=>setConsented(value==='true')).catch(error=>{console.error('Unable to load driver document consent',error);setConsentStorageError(true);});},[user]);
  useEffect(()=>{if(documents.data?.length)setConsented(true);},[documents.data]);

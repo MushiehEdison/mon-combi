@@ -17,13 +17,122 @@ Le client doit posséder les comptes, projets, moyens de paiement et moyens de r
 
 ## Secrets à définir par environnement
 
-**GitHub Actions — web** : `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_MAPTILER_KEY`. La clé anon est publique par nature et doit rester restreinte par RLS; elle n’est jamais une clé service-role.
+**GitHub Actions — tous les workflows** : `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_MAPTILER_KEY`. La clé anon est publique par nature et doit rester restreinte par RLS; elle n’est jamais une clé service-role.
+
+**GitHub Actions — OTA** : `EXPO_TOKEN`.
 
 **GitHub Actions — APK** : `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+
+**GitHub Actions — cible publique facultative** : `RELEASES_REPO` (`owner/repo`) et `RELEASES_TOKEN`. Si ces deux secrets sont présents, le site et les APK sont publiés dans cette cible; sinon, ils restent dans le dépôt courant. Aucun repository variable GitHub n’est requis.
 
 **Supabase Edge Functions** : `ORS_API_KEY`, `CRON_SECRET`, `EXPO_PUSH_WEBHOOK_SECRET`, `PAYMENT_WEBHOOK_SECRET`; Supabase fournit `SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY` dans l’environnement serveur. La clé service-role ne doit jamais être ajoutée à l’application ou à ses variables `EXPO_PUBLIC_*`.
 
 **Exploitation** : conserver les numéros destinataires Mobile Money hors du code; fournir et faire tourner `payment_manual_mtn_number` et `payment_manual_orange_number` dans la table `config`. Programmer le webhook de notifications, le cron d’expiration/purge et la fonction d’annulation des trajets non remplis.
+
+## Publier une mise à jour
+
+- Une correction de texte, d’écran ou de logique JavaScript peut être publiée en OTA avec `npx eas-cli@latest update --channel production --message "Description de la mise à jour"`. Le workflow OTA le fait après les contrôles sur `main`.
+- Construire un nouvel APK après l’ajout ou la modification d’un module natif, d’une permission/configuration native ou lors d’une mise à niveau du SDK Expo. L’ajout initial de `expo-updates` nécessite aussi ce nouveau build avant toute OTA.
+- Le runtime Expo Update suit `expo.version` (`appVersion`). Si un changement natif est nécessaire, augmenter cette version dans `app.json`; le contrôle CI bloque une modification native sans hausse. Le tag Android `vX.Y.Z` définit le nom de version du paquet et le runtime de l’APK.
+- Pour imposer une version minimale, modifier la configuration après validation du nouveau binaire :
+
+```sql
+update public.config
+set value = to_jsonb('1.1.0'::text), updated_at = now()
+where key = 'min_app_version';
+```
+
+Le lien de téléchargement de l’APK se règle avec la clé `apk_download_url`. Si elle est vide, l’application ouvre la page GitHub Releases.
+
+Après approbation des secrets et du projet EAS, lancer une première compilation native pour intégrer `expo-updates` :
+
+```sh
+npx eas-cli@latest build --platform android --profile production
+```
+
+Les versions natives publiées par le workflow Android doivent utiliser un tag `vX.Y.Z` égal à `expo.version` dans `app.json`. Le workflow vérifie cette égalité et compare le runtimeVersion de l’APK au runtimeVersion que l’OTA publie. Le profil `development` utilise un canal isolé et ne vérifie pas les OTA. Pour lancer un OTA manuellement après les contrôles :
+
+```sh
+npx eas-cli@latest update --channel production --message "Description de la mise à jour"
+```
+
+Déployer les nouvelles migrations puis les Edge Functions modifiées avec la CLI Supabase :
+
+```sh
+npx supabase db push
+npx supabase functions deploy route --use-api
+npx supabase functions deploy payment-session --use-api
+npx supabase functions deploy payment_webhook --use-api
+npx supabase functions deploy push-notification --use-api
+npx supabase functions deploy cancel-unfilled-trips --use-api
+```
+
+## Opérations admin
+
+Utiliser le SQL Editor Supabase avec un compte administrateur de projet ou les scripts de développement liés. Remplacer les valeurs d’exemple avant exécution; ne jamais confirmer un transfert Mobile Money qui n’a pas été vérifié.
+
+**Modifier les numéros Mobile Money et les tarifs** :
+
+```sql
+insert into public.config (key, value) values
+  ('payment_manual_mtn_number', to_jsonb('+2376XXXXXXXX'::text)),
+  ('payment_manual_orange_number', to_jsonb('+2376YYYYYYYY'::text)),
+  ('price_per_seat_pro', to_jsonb(7000)),
+  ('partage_price_min', to_jsonb(5000)),
+  ('partage_price_max', to_jsonb(7000)),
+  ('commission_rate', to_jsonb(0.10))
+on conflict (key) do update
+set value = excluded.value, updated_at = now();
+```
+
+**Approuver un conducteur et ses documents** (exécuter après vérification humaine; adapter l’identifiant du réviseur) :
+
+```sql
+update public.profiles set is_driver = true, updated_at = now()
+where id = 'UUID_DU_CONDUCTEUR'::uuid;
+
+update public.driver_profiles
+set verification_status = 'valide', rejection_reason = null, is_online = false, updated_at = now()
+where user_id = 'UUID_DU_CONDUCTEUR'::uuid;
+
+update public.documents
+set status = 'valide', reviewed_by = 'UUID_DU_REVISEUR'::uuid,
+    reviewed_at = now(), rejection_reason = null, updated_at = now()
+where driver_id = 'UUID_DU_CONDUCTEUR'::uuid;
+```
+
+Le script détaillé [approve_driver.sql](./supabase/dev/approve_driver.sql) contient également des exemples de refus.
+
+**Confirmer un paiement** uniquement après rapprochement de la preuve :
+
+```sql
+select public.mark_payment_paid('UUID_DU_PAIEMENT_EN_ATTENTE'::uuid);
+```
+
+Voir [mark_paid.sql](./supabase/dev/mark_paid.sql) et [payments.sql](./supabase/dev/payments.sql) pour les prérequis, versements et cas de remboursement manuel.
+
+**Publier les trajets de démonstration** sur un projet de test avec un conducteur et un véhicule existants : utiliser [demo_trips.sql](./supabase/dev/demo_trips.sql), en remplaçant `driver_user_id`. Ne pas ajouter de trajets de démonstration au seed de production.
+
+**Rendre un compte administrateur** (uniquement depuis le SQL Editor de confiance) :
+
+```sql
+update public.profiles set is_admin = true, updated_at = now()
+where id = 'UUID_DU_COMPTE'::uuid;
+```
+
+**Vérifier et planifier le backend** : lancer le rapport en lecture seule [verify_backend.sql](./supabase/dev/verify_backend.sql). Si les migrations n’ont pas planifié les tâches faute de `pg_cron`, activer l’extension puis exécuter [schedule_jobs.sql](./supabase/dev/schedule_jobs.sql).
+
+## Webhook de notifications Supabase
+
+Dans le tableau de bord Supabase, ouvrir **Database → Webhooks → Create a new webhook** :
+
+1. Nommer le webhook `mon-combi-push-notification` et choisir la table `public.notifications`.
+2. Sélectionner l’événement **Insert** uniquement.
+3. Choisir une requête HTTP `POST` avec l’URL `https://<PROJECT_REF>.supabase.co/functions/v1/push-notification`.
+4. Ajouter l’en-tête `Authorization` avec la valeur `Bearer <EXPO_PUSH_WEBHOOK_SECRET>` (prendre la valeur depuis le coffre de secrets Supabase, ne pas la coller dans Git).
+5. Enregistrer et créer une notification de test. Dans les journaux Edge Functions, une mauvaise clé produit `HTTP 401`; une livraison réussie produit `HTTP 200`. Les journaux n’incluent ni le secret ni les données personnelles.
+
+La fonction est appelée par le webhook avec son propre secret, donc `verify_jwt = false` reste nécessaire; le contrôle `Authorization` est fait dans la fonction.
 
 ## Procédure de transfert
 

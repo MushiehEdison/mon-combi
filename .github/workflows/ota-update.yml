@@ -1,0 +1,58 @@
+name: Publish Expo Update
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'assets/**'
+      - 'app.json'
+      - 'app.config.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'eas.json'
+      - 'metro.config.js'
+      - 'babel.config.js'
+      - 'global.css'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ota-update-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run lint
+      - run: npm test
+      - run: npm run check:i18n
+      - run: node scripts/check-no-dev-bypass.mjs
+      - name: Require a version bump for native changes
+        env:
+          BASE_SHA: ${{ github.event.before }}
+        run: node scripts/check-native-version-bump.mjs
+      - name: Publish update
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_UPDATES_CHANNEL: production
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          EXPO_PUBLIC_MAPTILER_KEY: ${{ secrets.EXPO_PUBLIC_MAPTILER_KEY }}
+          UPDATE_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set -eu
+          runtime_version="$(node -p "require('./app.json').expo.version")"
+          echo "Expo Update publish runtime version: ${runtime_version}" >> "$GITHUB_STEP_SUMMARY"
+          npx eas-cli@latest update --channel production --message "$UPDATE_MESSAGE" --non-interactive

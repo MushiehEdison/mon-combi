@@ -17,6 +17,7 @@ import { useTheme } from '@/theme/provider';
 import type { ServiceType } from '@/types/database';
 import { lineWidth, spacing } from '@/theme/tokens';
 import { formatMoney } from '@/utils/format';
+import { useUpdateReloadBlocker } from '@/services/update-reload-guard';
 // DEV-BYPASS: remove before launch
 import { updateDevDriverProfile } from '@/dev/auth-bypass';
 
@@ -44,7 +45,7 @@ export default function DriverServicesRoute() {
   const proPrice = Number(config.data?.price_per_seat_pro ?? 0);
   const maxSeats = vehicle.data?.seats ?? 100;
   const schema = useMemo(() => createDriverServicePreferencesSchema(minPrice, maxPrice, maxSeats), [maxSeats, maxPrice, minPrice]);
-  const { control, getValues, handleSubmit, reset, setValue, formState: { errors } } = useForm<DriverServicePreferencesInput>({
+  const { control, getValues, handleSubmit, reset, setValue, formState: { errors, isDirty } } = useForm<DriverServicePreferencesInput>({
     resolver: zodResolver(schema),
     defaultValues: defaultPreferences([], minPrice, maxSeats),
   });
@@ -55,6 +56,7 @@ export default function DriverServicesRoute() {
   const [storageError, setStorageError] = useState(false);
   const selected = selection ?? profile.data?.services ?? [];
   const verified = profile.data?.verification_status === 'valide';
+  useUpdateReloadBlocker('driver-services-form', isDirty || busy);
 
   useEffect(() => {
     if (!ownerId || points.isLoading || !points.data) return;

@@ -31,7 +31,6 @@ enable_signup = true
 
 # Local-only phone auth setup for development. These placeholders are never used by the app.
 [auth.sms]
-enable_signup = true
 max_frequency = "60s"
 
 [auth.sms.twilio]

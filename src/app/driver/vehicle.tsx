@@ -18,6 +18,7 @@ import { useSession } from '@/providers/SessionProvider';
 import { useTheme } from '@/theme/provider';
 import { componentSizes, radius, spacing } from '@/theme/tokens';
 import type { Database } from '@/types/database';
+import { useUpdateReloadBlocker } from '@/services/update-reload-guard';
 
 type VehicleType = Database['public']['Tables']['vehicles']['Row']['vehicle_type'];
 const vehicleTypes: VehicleType[] = ['berline', 'minibus', 'pick_up', 'camion'];
@@ -45,10 +46,11 @@ export default function DriverVehicleRoute() {
   const [editing, setEditing] = useState(false);
   const [displayYear, setDisplayYear] = useState<string | null>(null);
   const ownerId = fakeSession?.profile.id ?? user?.id;
-  const { control, handleSubmit, reset, formState: { errors } } = useForm<VehicleFormInput, unknown, VehicleFormValues>({
+  const { control, handleSubmit, reset, formState: { errors, isDirty } } = useForm<VehicleFormInput, unknown, VehicleFormValues>({
     resolver: zodResolver(vehicleFormSchema),
     defaultValues: emptyForm,
   });
+  useUpdateReloadBlocker('driver-vehicle-form', isDirty || busy || Boolean(photoPreview && photoPreview !== vehicle.data?.photo_url));
 
   useEffect(() => {
     let active = true;

@@ -24,12 +24,14 @@ import { RatingPrompt } from '@/components/RatingPrompt';
 // DEV-BYPASS: remove before launch
 import { useSession } from '@/providers/SessionProvider';
 import { isDevBypassActive } from '@/dev/auth-bypass';
+import { useUpdateReloadBlocker } from '@/services/update-reload-guard';
 
 export function TripOperations({ tripId }: { tripId?: string }) {
   const {t}=useTranslation();const{colors,resolved}=useTheme();const client=useQueryClient();const trips=useDriverTrips(false);const pastTrips=useDriverTrips(true);const points=usePickupPoints();const{fakeSession}=useSession();
   const trip=(trips.data??[]).find(item=>item.id===tripId)??(pastTrips.data??[]).find(item=>item.id===tripId)??(tripId?undefined:trips.data?.[0]); const point=points.data?.find(item=>item.id===trip?.origin_point_id);
   // DEV-BYPASS: remove before launch
   const location=useUserLocation(Boolean(trip&&!fakeSession)); const passengers=useDriverTripPassengers(trip?.id);const [trackedPosition,setTrackedPosition]=useState<LiveDriverPosition|null>(null);const [busy,setBusy]=useState(false);const[error,setError]=useState(false);const[codeError,setCodeError]=useState('');const[scanModal,setScanModal]=useState(false);const[code,setCode]=useState('');const[success,setSuccess]=useState('');const[permission,requestPermission]=useCameraPermissions();const[scanned,setScanned]=useState(false);
+  useUpdateReloadBlocker('driver-trip-operation', trips.isLoading || trip?.status === 'en_cours' || scanModal || busy);
   useEffect(()=>{if(trip?.status!=='en_cours'||fakeSession)return;return subscribeToDriverPosition(setTrackedPosition);},[trip?.id,trip?.status,fakeSession]);
   const driverCoordinate=trackedPosition?.coordinate??location.coordinate;
   const mapRef=useRef<AppMapHandle>(null);
