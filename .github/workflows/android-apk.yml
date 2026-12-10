@@ -8,29 +8,96 @@ on:
         required: true
         type: string
   push:
+    branches: [main]
     tags: ['v*']
 
 permissions:
   contents: write
 
 concurrency:
-  group: android-apk-${{ github.ref }}
+  group: android-apk-release
   cancel-in-progress: false
 
 jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      should_build: ${{ steps.release.outputs.should_build }}
+      tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          fetch-depth: 0
+      - name: Detect a release trigger
+        id: release
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          DISPATCH_TAG: ${{ inputs.tag }}
+        run: |
+          set -eu
+          event_tag=""
+          version=""
+          case "$EVENT_NAME:$REF" in
+            push:refs/heads/main)
+              if [ -z "$BEFORE_SHA" ] || printf '%s' "$BEFORE_SHA" | grep -Eq '^0+$'; then
+                echo "should_build=false" >> "$GITHUB_OUTPUT"
+                echo "No previous main commit is available for a version comparison; skipping APK build."
+                exit 0
+              fi
+              previous_version="$(git show "${BEFORE_SHA}:app.json" | node -e 'let input = ""; process.stdin.on("data", (chunk) => input += chunk).on("end", () => process.stdout.write(JSON.parse(input).expo.version));')"
+              version="$(node -p "require('./app.json').expo.version")"
+              if [ "$previous_version" = "$version" ]; then
+                echo "should_build=false" >> "$GITHUB_OUTPUT"
+                echo "The app version did not change; skipping APK build."
+                exit 0
+              fi
+              event_tag="v${version}"
+              ;;
+            push:refs/tags/*)
+              event_tag="$REF_NAME"
+              version="${event_tag#v}"
+              ;;
+            workflow_dispatch:*)
+              event_tag="$DISPATCH_TAG"
+              version="${event_tag#v}"
+              ;;
+            *)
+              echo "should_build=false" >> "$GITHUB_OUTPUT"
+              echo "No release trigger matched; skipping APK build."
+              exit 0
+              ;;
+          esac
+          case "$event_tag" in
+            v*) ;;
+            *) echo "::error::Use a v-prefixed release tag."; exit 1 ;;
+          esac
+          node -e "if (!/^\d+\.\d+\.\d+([+-][0-9A-Za-z.-]+)?$/.test(process.argv[1])) process.exit(1)" "$version"
+          echo "should_build=true" >> "$GITHUB_OUTPUT"
+          echo "tag=$event_tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: detect
+    if: ${{ needs.detect.outputs.should_build == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     environment: "mon combi"
     steps:
       - uses: actions/checkout@v4.2.2
+        with:
+          ref: main
+          fetch-depth: 0
       - uses: actions/setup-node@v4.4.0
         with:
           node-version: 22
           cache: npm
       - name: Resolve Expo Updates channel
         env:
-          EXPO_UPDATES_CHANNEL: ${{ vars.EXPO_UPDATES_CHANNEL }}
+          EXPO_UPDATES_CHANNEL: production
         run: node scripts/ci/expo-updates-channel.cjs >> "$GITHUB_ENV"
       - name: Install dependencies
         run: |
@@ -40,18 +107,18 @@ jobs:
       - name: Resolve release version and build number
         id: version
         env:
-          DISPATCH_TAG: ${{ inputs.tag }}
-          REF_NAME: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ needs.detect.outputs.tag }}
+          EXPECTED_VERSION: ${{ needs.detect.outputs.version }}
           RUN_NUMBER: ${{ github.run_number }}
         run: |
           source scripts/ci-step-timer.sh
           ci_step_timer_start "Resolve release version"
           set -eu
-          tag="${DISPATCH_TAG:-$REF_NAME}"
+          tag="$RELEASE_TAG"
           case "$tag" in v*) tag_version="${tag#v}" ;; *) echo "Use a v-prefixed release tag." >&2; exit 1 ;; esac
           node -e "if (!/^\d+\.\d+\.\d+([+-][0-9A-Za-z.-]+)?$/.test(process.argv[1])) process.exit(1)" "$tag_version"
           resolved_version="$(npx expo config --json | node -p "JSON.parse(require('node:fs').readFileSync(0, 'utf8')).version")"
-          if [ "$tag_version" != "$resolved_version" ]; then
+          if [ "$tag_version" != "$resolved_version" ] || [ "$resolved_version" != "$EXPECTED_VERSION" ]; then
             echo "Release tag version '${tag_version}' does not match resolved Expo config version '${resolved_version}'." >&2
             exit 1
           fi
@@ -60,6 +127,24 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=$resolved_version" >> "$GITHUB_OUTPUT"
           echo "version_code=$version_code" >> "$GITHUB_OUTPUT"
+          echo "build_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Create version tag if it does not exist
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          BUILD_SHA: ${{ steps.version.outputs.build_sha }}
+        run: |
+          set -eu
+          if git ls-remote --exit-code origin "refs/tags/${RELEASE_TAG}" >/dev/null 2>&1; then
+            git fetch --no-tags origin "+refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
+            existing_sha="$(git rev-parse "${RELEASE_TAG}^{commit}")"
+            if [ "$existing_sha" != "$BUILD_SHA" ]; then
+              echo "::error::Release tag ${RELEASE_TAG} already points to a different commit on main." >&2
+              exit 1
+            fi
+          else
+            git tag "$RELEASE_TAG" "$BUILD_SHA"
+            git push origin "refs/tags/${RELEASE_TAG}"
+          fi
       - name: Generate Android project
         env:
           APP_VERSION: ${{ steps.version.outputs.version }}
@@ -173,10 +258,38 @@ jobs:
             gh release create "$RELEASE_TAG" release/mon-combi-v*.apk release/mon-combi.apk --repo "$target" --title "Mon Combi ${RELEASE_TAG}" --generate-notes
           fi
           versioned="https://github.com/${target}/releases/download/${RELEASE_TAG}/mon-combi-${RELEASE_TAG}.apk"
-          stable="https://github.com/${target}/releases/download/${RELEASE_TAG}/mon-combi.apk"
+          stable="https://github.com/${target}/releases/latest/download/mon-combi.apk"
           {
             echo "## APK publié"
             echo "- Version : ${RELEASE_TAG}"
             echo "- [Télécharger la version ${RELEASE_TAG}](${versioned})"
             echo "- [Télécharger la version stable](${stable})"
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Set the minimum app version in Supabase
+        if: ${{ vars.AUTO_SET_MIN_APP_VERSION == 'true' }}
+        env:
+          APP_VERSION: ${{ steps.version.outputs.version }}
+          SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          RELEASES_REPO: ${{ secrets.RELEASES_REPO }}
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          set -eu
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::error::Configure EXPO_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY as environment secrets." >&2
+            exit 1
+          fi
+          target="$GITHUB_REPOSITORY"
+          if [ -n "$RELEASES_REPO" ] && [ -n "$RELEASES_TOKEN" ]; then
+            target="$RELEASES_REPO"
+          fi
+          export APK_DOWNLOAD_URL="https://github.com/${target}/releases/latest/download/mon-combi.apk"
+          payload="$(node -e 'process.stdout.write(JSON.stringify([{key:"min_app_version",value:process.env.APP_VERSION},{key:"apk_download_url",value:process.env.APK_DOWNLOAD_URL}]))')"
+          curl --fail-with-body --silent --show-error \
+            --request POST "${SUPABASE_URL%/}/rest/v1/config?on_conflict=key" \
+            --header "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
+            --header "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+            --header "Content-Type: application/json" \
+            --header "Prefer: resolution=merge-duplicates,return=minimal" \
+            --data-binary "$payload"
+          echo "Automatic minimum app version set to ${APP_VERSION}." >> "$GITHUB_STEP_SUMMARY"

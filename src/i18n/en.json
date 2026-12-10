@@ -1079,12 +1079,15 @@
     "locationSharedBody": "Your location is shared with the passengers on this trip."
   },
   "appUpdates": {
-    "ready": "Update ready",
-    "restart": "Restart",
-    "restartBlocked": "Finish what you are doing before restarting the app.",
     "requiredTitle": "Update required",
     "requiredBody": "A new version of Mon Combi is required to continue.",
     "download": "Download the new version",
+    "check": "Check for updates",
+    "checkDownloaded": "The update was downloaded and will be applied at the next safe moment.",
+    "checkUpToDate": "You are using the latest available version.",
+    "checkUnavailable": "Update checks are not available in this build.",
+    "checkBusy": "An update check is already in progress.",
+    "checkFailed": "Unable to check for updates right now.",
     "maintenance": "Important information",
     "maintenanceDismiss": "Close"
   },

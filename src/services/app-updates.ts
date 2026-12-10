@@ -1,16 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
+import { usePathname } from 'expo-router';
 import * as Updates from 'expo-updates';
 import {
   getUpdateReloadBlockerCount,
   subscribeToUpdateReloadBlockers,
 } from './update-reload-guard';
-import { hasMinimumBackgroundDuration } from './update-reload-policy';
+import { getUpdateRoutePolicy, hasMinimumBackgroundDuration } from './update-reload-policy';
 
 const MIN_CHECK_INTERVAL_MS = 30 * 60_000;
+const NAVIGATION_HYDRATION_BLOCKER = 'app-navigation-hydration';
 
-export function useAppUpdates() {
+export type UpdateCheckResult = 'downloaded' | 'up-to-date' | 'unavailable' | 'busy' | 'failed';
+
+export function useAppUpdates(): (force?: boolean) => Promise<UpdateCheckResult> {
   const updateInfo = Updates.useUpdates();
+  const pathname = usePathname();
   const [downloaded, setDownloaded] = useState(false);
   const lastCheckedAt = useRef(0);
   const checking = useRef(false);
@@ -25,8 +30,13 @@ export function useAppUpdates() {
   const pendingUpdateId = updateInfo.downloadedUpdate?.updateId;
   const pendingUpdateIdRef = useRef<string | null>(pendingUpdateId ?? null);
   const lastReloadRequestedForRef = useRef<string | null>(null);
+  const pathnameRef = useRef(pathname ?? '/');
   const enabled = !__DEV__ && Platform.OS !== 'web' && Updates.isEnabled && Boolean(Updates.channel)
     && Updates.channel !== 'development';
+
+  useEffect(() => {
+    pathnameRef.current = pathname ?? '/';
+  }, [pathname]);
 
   useEffect(() => {
     updateReadyRef.current = updateReady;
@@ -37,8 +47,12 @@ export function useAppUpdates() {
   }, [pendingUpdateId]);
 
   const applyReadyUpdate = useCallback(async () => {
+    const hasUserDataBlockers = getUpdateReloadBlockerCount([NAVIGATION_HYDRATION_BLOCKER]) > 0;
+    const routePolicy = getUpdateRoutePolicy(pathnameRef.current, hasUserDataBlockers);
+    const hasBlockers = getUpdateReloadBlockerCount() > 0;
     if (!enabled || !foregroundApplyRequested.current || !updateReadyRef.current
-      || !isForeground.current || getUpdateReloadBlockerCount() > 0 || reloadInProgress.current) return;
+      || !isForeground.current || (hasBlockers && !routePolicy.canReloadImmediately)
+      || reloadInProgress.current) return;
 
     const updateId = pendingUpdateIdRef.current;
     if (!updateId) return;
@@ -56,8 +70,7 @@ export function useAppUpdates() {
   }, [enabled]);
 
   const downloadAvailableUpdate = useCallback(async () => {
-    if (!enabled || !updateAvailable.current || downloading.current
-      || reloadInProgress.current || getUpdateReloadBlockerCount() > 0) return;
+    if (!enabled || !updateAvailable.current || downloading.current || reloadInProgress.current) return false;
 
     downloading.current = true;
     try {
@@ -67,28 +80,37 @@ export function useAppUpdates() {
         pendingUpdateIdRef.current = result.manifest.id;
         updateReadyRef.current = true;
         setDownloaded(true);
-        // Expo Updates applies a downloaded update on the next cold start if no safe resume occurs first.
+        const hasUserDataBlockers = getUpdateReloadBlockerCount([NAVIGATION_HYDRATION_BLOCKER]) > 0;
+        if (getUpdateRoutePolicy(pathnameRef.current, hasUserDataBlockers).canReloadImmediately) {
+          foregroundApplyRequested.current = true;
+        }
         if (foregroundApplyRequested.current) void applyReadyUpdate();
+        return true;
       }
+      return updateReadyRef.current;
     } catch (error) {
       if (__DEV__) console.warn('[updates] Téléchargement différé.', error);
+      return false;
     } finally {
       downloading.current = false;
     }
   }, [applyReadyUpdate, enabled]);
 
   const checkForUpdates = useCallback(async (force = false) => {
-    if (!enabled || checking.current || reloadInProgress.current) return;
+    if (!enabled) return 'unavailable' as const;
+    if (checking.current || downloading.current || reloadInProgress.current) return 'busy' as const;
     const now = Date.now();
-    if (!force && now - lastCheckedAt.current < MIN_CHECK_INTERVAL_MS) return;
+    if (!force && now - lastCheckedAt.current < MIN_CHECK_INTERVAL_MS) return 'up-to-date' as const;
     lastCheckedAt.current = now;
     checking.current = true;
     try {
       const check = await Updates.checkForUpdateAsync();
       updateAvailable.current = check.isAvailable;
-      if (check.isAvailable) await downloadAvailableUpdate();
+      if (!check.isAvailable) return updateReadyRef.current ? 'downloaded' as const : 'up-to-date' as const;
+      return await downloadAvailableUpdate() ? 'downloaded' as const : 'failed' as const;
     } catch (error) {
       if (__DEV__) console.warn('[updates] Vérification différée.', error);
+      return 'failed' as const;
     } finally {
       checking.current = false;
     }
@@ -133,6 +155,8 @@ export function useAppUpdates() {
       void applyReadyUpdate();
     });
   }, [applyReadyUpdate, downloadAvailableUpdate, enabled]);
+
+  return checkForUpdates;
 }
 
 export function compareAppVersions(installed: string, minimum: string): number | null {

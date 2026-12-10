@@ -132,10 +132,8 @@ if (result.nativeChanges.length === 0) {
 }
 
 if (result.nativeChanges.length && !result.versionBumped) {
-  console.error(
-    `These native changes require expo.version to change (current: ${result.currentVersion || '<missing>'}).`,
-  );
-  console.error('Fix: update expo.version in app.json to a new version, then commit that change.');
+  console.error(`Native fields changed without a version bump: ${result.nativeChanges.join(', ')}.`);
+  console.error('Fix: bump the version in app.json.');
   process.exitCode = 1;
 } else if (result.nativeChanges.length) {
   console.log(

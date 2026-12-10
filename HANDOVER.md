@@ -25,56 +25,43 @@ Le client doit posséder les comptes, projets, moyens de paiement et moyens de r
 
 **GitHub Actions — cible publique facultative** : `RELEASES_REPO` (`owner/repo`) et `RELEASES_TOKEN`. Si ces deux secrets sont présents, le site et les APK sont publiés dans cette cible; sinon, ils restent dans le dépôt courant. Aucun repository variable GitHub n’est requis.
 
+**GitHub Actions — seuil de version facultatif** : la variable de dépôt `AUTO_SET_MIN_APP_VERSION` est désactivée par défaut. Pour activer la mise à jour automatique de `min_app_version` et `apk_download_url` après chaque APK natif, définir cette variable à `true` et ajouter le secret d’environnement `SUPABASE_SERVICE_ROLE_KEY`. Le workflow réutilise `EXPO_PUBLIC_SUPABASE_URL`; la clé service-role reste uniquement dans l’environnement GitHub Actions.
+
+**GitHub Actions — déploiement Supabase manuel** : secrets d’environnement `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` et `SUPABASE_PROJECT_REF`, nécessaires au workflow `supabase-deploy`.
+
 **Supabase Edge Functions** : `ORS_API_KEY`, `CRON_SECRET`, `EXPO_PUSH_WEBHOOK_SECRET`, `PAYMENT_WEBHOOK_SECRET`; Supabase fournit `SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY` dans l’environnement serveur. La clé service-role ne doit jamais être ajoutée à l’application ou à ses variables `EXPO_PUBLIC_*`.
 
 **Exploitation** : conserver les numéros destinataires Mobile Money hors du code; fournir et faire tourner `payment_manual_mtn_number` et `payment_manual_orange_number` dans la table `config`. Programmer le webhook de notifications, le cron d’expiration/purge et la fonction d’annulation des trajets non remplis.
 
-## Publier une mise à jour
+## Mises à jour
 
-- Une correction de texte, d’écran ou de logique JavaScript peut être publiée en OTA avec `npx eas-cli@latest update --channel production --message "Description de la mise à jour"`. Le workflow OTA le fait après les contrôles sur `main`.
-- Construire un nouvel APK après l’ajout ou la modification d’un module natif, d’une permission/configuration native ou lors d’une mise à niveau du SDK Expo. L’ajout initial de `expo-updates` nécessite aussi ce nouveau build avant toute OTA.
-- Le runtime Expo Update suit `expo.version` (`appVersion`). Si un changement natif est nécessaire, augmenter cette version dans `app.json`; le contrôle CI bloque une modification native sans hausse. Le tag Android `vX.Y.Z` définit le nom de version du paquet et le runtime de l’APK.
-- Pour imposer une version minimale, modifier la configuration après validation du nouveau binaire :
+- L’APK contient un bundle JavaScript intégré qui fonctionne dès l’installation. À chaque lancement, Expo Updates vérifie le canal `production` et attend jusqu’à 4 secondes une mise à jour compatible; l’écran natif de démarrage avec le logo reste visible pendant cette attente.
+- Si le téléchargement dépasse ces 4 secondes, l’application démarre avec le bundle déjà en cache ou celui intégré à l’APK. Un téléchargement tardif est appliqué immédiatement uniquement sur l’accueil/splash, les écrans d’introduction, le choix du rôle ou l’authentification lorsqu’aucune donnée utilisateur n’est en cours de saisie. Ailleurs, l’application attend un retour au premier plan après au moins 10 secondes en arrière-plan, ou le prochain démarrage à froid; elle ne se recharge jamais pendant un trajet, un paiement, une validation de code d’embarquement ou un formulaire non enregistré.
+- Les changements JavaScript et ressources sont publiés en OTA sur `production` après la réussite de CI pour le même commit. Le runtime Expo Updates est `expo.version` (`appVersion`).
+- Toute modification native (module natif, permission ou configuration native, SDK Expo) exige une nouvelle version dans `app.json` et un nouvel APK. Les anciens APK ont un runtime différent et ne reçoivent pas les OTA de la nouvelle version. Le nouvel APK est généré depuis le `main` le plus récent, afin d’inclure son bundle embarqué actuel.
+- Le bouton **Rechercher une mise à jour** reste disponible dans Réglages; la version installée est affichée dans À propos. L’écran bloquant de mise à jour minimale utilise `min_app_version` et `apk_download_url`.
+
+## Comment publier
+
+| Changement | Action | Workflows exécutés |
+|---|---|---|
+| JavaScript ou ressources | Pousser sur `main`. | `CI`, puis publication OTA `production` et déploiement web après réussite de CI. `android-apk` vérifie le changement de version et ne compile pas si `app.json` n’a pas changé. |
+| Natif | Incrémenter `expo.version` dans `app.json`, puis pousser sur `main`. Le contrôle CI exige ce changement. | `CI`, construction/vérification de l’APK signé et création automatique du tag `v<VERSION>`, puis OTA et web après réussite de CI. Chaque APK est construit depuis le `main` le plus récent. |
+| Base de données / Edge Functions | Ajouter les migrations/fonctions au dépôt, puis lancer **Actions → Supabase deploy** en mode `dry-run`; choisir `apply` explicitement pour appliquer les migrations et éventuellement déployer les fonctions sélectionnées. | `CI`, puis OTA et web après réussite de CI; `supabase-deploy` uniquement sur déclenchement manuel. Aucune migration n’est poussée automatiquement en production. |
+
+Le déploiement Supabase exécute toujours d’abord `db push --dry-run` et inscrit les migrations en attente dans le résumé du job. Les Edge Functions ne sont déployées qu’en mode `apply` et si leurs noms sont fournis dans le champ facultatif séparé par des virgules. CI vérifie aussi qu’aucun numéro de version de migration n’est dupliqué.
+
+Par défaut, le seuil minimal d’application n’est pas écrit automatiquement. Après chaque nouvelle version native, remplacer `<VERSION>` dans cette seule ligne SQL et l’exécuter dans le SQL Editor Supabase. Si `AUTO_SET_MIN_APP_VERSION=true` est activé avec le secret de service-role, le workflow APK met ces deux valeurs à jour après publication :
 
 ```sql
-update public.config
-set value = to_jsonb('1.1.0'::text), updated_at = now()
-where key = 'min_app_version';
+insert into public.config (key,value) values ('min_app_version',to_jsonb('<VERSION>'::text)),('apk_download_url',to_jsonb('https://github.com/MushiehEdison/mon-combi/releases/latest/download/mon-combi.apk'::text)) on conflict (key) do update set value=excluded.value,updated_at=now();
 ```
 
-Le lien de téléchargement de l’APK se règle avec la clé `apk_download_url`. Si elle est vide, l’application ouvre la page GitHub Releases.
-
-Après approbation des secrets et du projet EAS, lancer une première compilation native pour intégrer `expo-updates` :
-
-```sh
-npx eas-cli@latest build --platform android --profile production
-```
-
-Les versions natives publiées par le workflow Android doivent utiliser un tag `vX.Y.Z` égal à `expo.version` dans `app.json`. Le workflow vérifie cette égalité et compare le runtimeVersion de l’APK au runtimeVersion que l’OTA publie. Le profil `development` utilise un canal isolé et ne vérifie pas les OTA. Pour lancer un OTA manuellement après les contrôles :
-
-```sh
-npx eas-cli@latest update --channel production --message "Description de la mise à jour"
-```
-
-Déployer les nouvelles migrations puis les Edge Functions modifiées avec la CLI Supabase :
-
-```sh
-npx supabase db push
-npx supabase functions deploy route --use-api
-npx supabase functions deploy payment-session --use-api
-npx supabase functions deploy payment_webhook --use-api
-npx supabase functions deploy push-notification --use-api
-npx supabase functions deploy cancel-unfilled-trips --use-api
-```
+Le lien stable `releases/latest/download/mon-combi.apk` désigne toujours l’APK de la dernière release. Si `RELEASES_REPO` est configuré, remplacer `MushiehEdison/mon-combi` par cette cible dans la ligne SQL.
 
 ## Dossiers conducteurs et services
 
-La migration additive `supabase/migrations/20261207180000_driver_management.sql` ajoute l’année du véhicule, la limite de places configurable, les préférences de service synchronisées, les décisions de vérification et leur journal d’audit. Elle restaure aussi la lecture publique des photos de véhicule; les documents conducteurs restent dans le bucket privé et leurs aperçus utilisent des URL signées temporaires. Examiner puis appliquer cette migration à distance dans cet ordre :
-
-```sh
-npx supabase db push --remote --dry-run
-npx supabase db push --remote
-```
+La migration additive `supabase/migrations/20261207180000_driver_management.sql` ajoute l’année du véhicule, la limite de places configurable, les préférences de service synchronisées, les décisions de vérification et leur journal d’audit. Elle restaure aussi la lecture publique des photos de véhicule; les documents conducteurs restent dans le bucket privé et leurs aperçus utilisent des URL signées temporaires. Examiner et appliquer les migrations à distance uniquement avec le workflow manuel **Actions → Supabase deploy** décrit dans « Comment publier ».
 
 Cette livraison ne modifie aucune Edge Function; aucun déploiement de fonction n’est nécessaire. Les contrôles d’approbation/refus et les notifications de vérification sont exécutés côté base de données.
 
@@ -152,21 +139,11 @@ Pour activer l’envoi Android avec FCM V1 :
 1. Dans Firebase Console, ouvrez le projet Mon Combi. Dans **Project settings → Service accounts**, choisissez **Generate new private key** et téléchargez le fichier JSON. Cette clé est secrète : ne la commitez jamais.
 2. Depuis la racine du dépôt, lancez `npx eas-cli@latest credentials`. Choisissez **Android → production → Google Service Account → Manage your Google Service Account Key for Push Notifications (FCM V1) → Set up a Google Service Account Key for Push Notifications (FCM V1) → Upload a new service account key**, puis sélectionnez le JSON téléchargé.
 3. Dans **Project settings → General** de Firebase, téléchargez `google-services.json` pour l’application Android `com.moncombi.app`. Placez-le à la racine du dépôt et configurez `expo.android.googleServicesFile` dans `app.json` avec `./google-services.json`. Ce fichier contient des identifiants publics Firebase; la clé de compte de service, elle, ne doit pas être ajoutée au dépôt.
-4. Après l’ajout de la configuration Firebase, augmentez `expo.version` d’un patch puis construisez et distribuez un nouvel APK :
-
-```sh
-npx eas-cli@latest build --platform android --profile production
-```
+4. Après l’ajout de la configuration Firebase, augmentez `expo.version` d’un patch et poussez le changement sur `main`. Après CI, le workflow Android construit et publie automatiquement l’APK signé depuis le `main` le plus récent.
 
 Cette étape exige un nouveau build natif; les utilisateurs doivent installer ce nouvel APK avant que les push Android puissent fonctionner. Le client crée déjà le canal Android `default` avant la demande de permission et affiche les notifications reçues au premier plan. La demande système est précédée d’une explication dans l’écran Notifications. Les jetons sont enregistrés par appareil, actualisés par le listener Expo et supprimés à la déconnexion.
 
-La migration additive `supabase/migrations/20261210110000_notifications_ratings_completion.sql` ajoute les préférences serveur, les événements de rappel et les RPC d’évaluation/avis. Examiner puis appliquer les migrations à distance dans cet ordre :
-
-```sh
-npx supabase db push --remote --dry-run
-npx supabase db push --remote
-npx supabase functions deploy push-notification --use-api
-```
+La migration additive `supabase/migrations/20261210110000_notifications_ratings_completion.sql` ajoute les préférences serveur, les événements de rappel et les RPC d’évaluation/avis. Examiner les migrations avec le mode `dry-run` du workflow manuel **Actions → Supabase deploy**; choisir `apply` explicitement et ajouter `push-notification` dans le champ des fonctions si son déploiement est nécessaire.
 
 ## Procédure de transfert
 

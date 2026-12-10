@@ -6,6 +6,7 @@ import { AppText, Badge, Button, Card, Screen } from '@/components/base';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { ICON_STROKE } from '@/components/ui-kit';
 import { useActiveRole, type ActiveRole } from '@/features/auth/active-role';
+import { useUpdateReloadBlocker } from '@/services/update-reload-guard';
 import { useTheme } from '@/theme/provider';
 import { elevation, radius, spacing } from '@/theme/tokens';
 
@@ -14,6 +15,7 @@ export default function RoleSelectionRoute() {
   const { colors } = useTheme();
   const role = useActiveRole((state) => state.activeRole);
   const setRole = useActiveRole((state) => state.setActiveRole);
+  useUpdateReloadBlocker('role-selection', Boolean(role));
   const chooseRole = (value: ActiveRole) => setRole(value);
   const continueToConnexion = () => { if (role) router.push('/auth/signup' as Href); };
 

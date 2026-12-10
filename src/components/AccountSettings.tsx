@@ -1,7 +1,7 @@
 import { router, type Href } from 'expo-router';
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { BadgeCheck, Bell, CarFront, ChevronRight, FileText, Layers, LogOut, Moon, Repeat, ShieldCheck, Smartphone, Star, Sun, Trash2, type LucideIcon } from 'lucide-react-native';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { BadgeCheck, Bell, CarFront, ChevronRight, FileText, Layers, LogOut, Moon, RefreshCw, Repeat, ShieldCheck, Smartphone, Star, Sun, Trash2, type LucideIcon } from 'lucide-react-native';
 import { CircleHelp, History, Info, Languages, Wallet } from 'lucide-react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -19,14 +19,28 @@ import { useDriverProfile, useDriverTrips, useDriverVehicle } from '@/features/d
 import { useDriverEarnings } from '@/features/payments/data';
 import { formatMoney } from '@/utils/format';
 import { useUpdateReloadBlocker } from '@/services/update-reload-guard';
+import { useManualAppUpdateCheck } from '@/components/updates/AppUpdateNotices';
+import type { UpdateCheckResult } from '@/services/app-updates';
 // DEV-BYPASS: remove before launch
 import { DevBypassExitButton, switchDevBypassRole, updateDevProfile } from '@/dev/auth-bypass';
 const THEME_MODES: { mode: ThemeMode; Icon: LucideIcon }[] = [{ mode: 'clair', Icon: Sun }, { mode: 'sombre', Icon: Moon }, { mode: 'système', Icon: Smartphone }];
 export function AccountSettings({role}:{role:ActiveRole}){
  const{t}=useTranslation();const{colors,mode,setMode}=useTheme();const{profile,refreshProfile,signOut,fakeSession}=useSession();const setRole=useActiveRole(s=>s.setActiveRole);const queryClient=useQueryClient();
- const[name,setName]=useState(profile?.full_name??'');const[email,setEmail]=useState(profile?.email??'');const[busy,setBusy]=useState(false);const[message,setMessage]=useState('');const[logoutConfirm,setLogoutConfirm]=useState(false);
+ const[name,setName]=useState(profile?.full_name??'');const[email,setEmail]=useState(profile?.email??'');const[busy,setBusy]=useState(false);const[message,setMessage]=useState('');const[logoutConfirm,setLogoutConfirm]=useState(false);const[checkingUpdate,setCheckingUpdate]=useState(false);
  useUpdateReloadBlocker('account-settings-form', busy || name !== (profile?.full_name ?? '') || email !== (profile?.email ?? '') || logoutConfirm);
+ const checkForAppUpdates=useManualAppUpdateCheck();
  const configQuery=useConfig();
+ const runUpdateCheck=async()=>{
+  if(checkingUpdate)return;
+  setCheckingUpdate(true);
+  try{
+   const result=await checkForAppUpdates(true);
+   const messageKey:Record<UpdateCheckResult,string>={downloaded:'checkDownloaded','up-to-date':'checkUpToDate',unavailable:'checkUnavailable',busy:'checkBusy',failed:'checkFailed'};
+   Alert.alert(t('appUpdates.check'),t(`appUpdates.${messageKey[result]}`));
+  }finally{
+   setCheckingUpdate(false);
+  }
+ };
  // DEV-BYPASS: remove before launch
  const save=async()=>{if(!profile)return;setBusy(true);setMessage('');try{if(fakeSession){updateDevProfile({full_name:name.trim(),email:email.trim()||null});setMessage(t('auth.settings.savedSimulated'));return;}if(!supabase)return;const{error}=await supabase.from('profiles').update({full_name:name.trim(),email:email.trim()||null}).eq('id',profile.id);if(error)throw error;await refreshProfile();setMessage(t('auth.settings.saved'));}catch{setMessage(t('auth.errors.connection'));}finally{setBusy(false);}};
  const nextRole:ActiveRole=role==='passenger'?'driver':'passenger';
@@ -107,6 +121,7 @@ export function AccountSettings({role}:{role:ActiveRole}){
    <Group>
     <Row Icon={CircleHelp} label={t('settings.helpContact')} onPress={()=>router.push('/settings/help' as Href)}/>
     <Row Icon={Info} label={t('settings.aboutTitle')} onPress={()=>router.push('/settings/about' as Href)}/>
+     <Row Icon={RefreshCw} label={t('appUpdates.check')} onPress={()=>void runUpdateCheck()} disabled={checkingUpdate}/>
     <Row Icon={FileText} label={t('legal.terms.title')} onPress={()=>router.push('/legal/conditions' as Href)}/>
     <Row Icon={ShieldCheck} label={t('legal.privacy.title')} onPress={()=>router.push('/legal/confidentialite' as Href)}/>
    </Group>

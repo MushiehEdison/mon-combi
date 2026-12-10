@@ -1,9 +1,10 @@
 name: Deploy web
 
 on:
-  push:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -11,17 +12,20 @@ permissions:
   id-token: write
 
 concurrency:
-  group: deploy-web-${{ github.ref }}
+  group: deploy-web-production
   cancel-in-progress: true
 
 jobs:
   build:
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' }}
     outputs:
       external_target: ${{ steps.target.outputs.enabled }}
     runs-on: ubuntu-latest
     environment: "mon combi"
     steps:
       - uses: actions/checkout@v4.2.2
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
       - id: target
         env:
           RELEASES_REPO: ${{ secrets.RELEASES_REPO }}
@@ -44,6 +48,7 @@ jobs:
           EXPO_PUBLIC_MAPTILER_KEY: ${{ secrets.EXPO_PUBLIC_MAPTILER_KEY }}
           EXPO_UPDATES_CHANNEL: preview
           RELEASES_REPO: ${{ secrets.RELEASES_REPO }}
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -eu
           base_repository="${RELEASES_REPO:-$GITHUB_REPOSITORY}"
@@ -62,6 +67,7 @@ jobs:
           : > dist/.nojekyll
           npm run check:web-export -- dist "$EXPO_BASE_URL"
           printf 'Static export completed: %s\n' "$(du -sh dist | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Commit: ${SOURCE_SHA}" >> "$GITHUB_STEP_SUMMARY"
           if [ -z "${RELEASES_REPO:-}" ]; then
             echo "Web site URL: https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY##*/}/" >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -76,6 +82,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
           RELEASES_REPO: ${{ secrets.RELEASES_REPO }}
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -eu
           target_dir="$(mktemp -d)"
@@ -87,7 +94,7 @@ jobs:
           git -C "$target_dir" config user.name "github-actions[bot]"
           git -C "$target_dir" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C "$target_dir" add --all
-          git -C "$target_dir" commit -m "Deploy web from ${GITHUB_SHA}"
+          git -C "$target_dir" commit -m "Deploy web from ${SOURCE_SHA}"
           git -C "$target_dir" push --force origin gh-pages
           owner="${RELEASES_REPO%%/*}"
           repo="${RELEASES_REPO##*/}"

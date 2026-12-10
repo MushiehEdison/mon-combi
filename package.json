@@ -84,10 +84,11 @@
     "lint": "expo lint",
     "test": "vitest run",
     "check:i18n": "node scripts/check-i18n.mjs",
+    "check:migration-versions": "node scripts/check-migration-versions.mjs",
     "check:native-version-bump": "node scripts/check-native-version-bump.mjs",
     "check:web-export": "node scripts/ci/check-web-export.mjs",
     "ci:lint": "node scripts/ci/lint-workflows.mjs",
-    "ci:check": "npm run lint && npm run ci:lint && vitest run scripts/ci && npm run check:web-export -- --self-test && tsc --noEmit && npm run check:i18n && npm run check:native-version-bump"
+    "ci:check": "npm run lint && npm run ci:lint && vitest run scripts/ci src/services/update-reload-policy.test.ts && npm run check:web-export -- --self-test && tsc --noEmit && npm run check:i18n && npm run check:migration-versions && npm run check:native-version-bump"
   },
   "private": true
 }

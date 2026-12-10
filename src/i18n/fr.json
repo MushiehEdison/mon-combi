@@ -1080,12 +1080,15 @@
     "locationSharedBody": "Votre position est partagée avec les passagers de ce trajet."
   },
   "appUpdates": {
-    "ready": "Mise à jour prête",
-    "restart": "Redémarrer",
-    "restartBlocked": "Terminez votre action avant de redémarrer l’application.",
     "requiredTitle": "Mise à jour requise",
     "requiredBody": "Une nouvelle version de Mon Combi est nécessaire pour continuer.",
     "download": "Télécharger la nouvelle version",
+    "check": "Rechercher une mise à jour",
+    "checkDownloaded": "La mise à jour a été téléchargée et sera appliquée au prochain moment sûr.",
+    "checkUpToDate": "Vous utilisez la dernière version disponible.",
+    "checkUnavailable": "La recherche de mises à jour n’est pas disponible dans cette version.",
+    "checkBusy": "Une recherche de mise à jour est déjà en cours.",
+    "checkFailed": "Impossible de rechercher une mise à jour pour le moment.",
     "maintenance": "Information importante",
     "maintenanceDismiss": "Fermer"
   },

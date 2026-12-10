@@ -27,7 +27,7 @@ module.exports = ({ config }) => {
       ...config.updates,
       url: `https://u.expo.dev/${projectId}`,
       checkAutomatically: 'ON_LOAD',
-      fallbackToCacheTimeout: 0,
+      fallbackToCacheTimeout: 4000,
       requestHeaders: {
         ...config.updates?.requestHeaders,
         'expo-channel-name': channel,

@@ -15,8 +15,10 @@ export function setUpdateReloadBlocker(key: string, blocked: boolean) {
   notify();
 }
 
-export function getUpdateReloadBlockerCount() {
-  return blockers.size;
+export function getUpdateReloadBlockerCount(excludedKeys: readonly string[] = []) {
+  return excludedKeys.length
+    ? [...blockers].filter((key) => !excludedKeys.includes(key)).length
+    : blockers.size;
 }
 
 export function subscribeToUpdateReloadBlockers(listener: () => void) {

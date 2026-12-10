@@ -1,32 +1,35 @@
 name: Publish Expo Update
 
 on:
-  push:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
     branches: [main]
-    paths:
-      - 'src/**'
-      - 'assets/**'
-      - 'app.json'
-      - 'app.config.js'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'eas.json'
-      - 'metro.config.js'
-      - 'babel.config.js'
-      - 'global.css'
 
 permissions:
   contents: read
 
 concurrency:
-  group: ota-update-${{ github.ref }}
-  cancel-in-progress: true
+  group: ota-update-production
+  cancel-in-progress: false
 
 jobs:
   publish:
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' }}
     runs-on: ubuntu-latest
     environment: "mon combi"
+    env:
+      EXPO_UPDATES_CHANNEL: production
     steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - name: Verify Expo authentication
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -35,39 +38,22 @@ jobs:
             echo "::error::EXPO_TOKEN secret is missing"
             exit 1
           fi
-          npx eas-cli whoami
-      - uses: actions/checkout@v4.2.2
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v4.4.0
-        with:
-          node-version: 22
-          cache: npm
-      - name: Resolve Expo Updates channel
-        env:
-          EXPO_UPDATES_CHANNEL: ${{ vars.EXPO_UPDATES_CHANNEL }}
-        run: node scripts/ci/expo-updates-channel.cjs >> "$GITHUB_ENV"
-      - run: npm ci
-      - run: npx tsc --noEmit
-      - run: npm run lint
-      - run: npm test
-      - run: npm run check:i18n
-      - run: node scripts/check-no-dev-bypass.mjs
-      - name: Require a version bump for native changes
-        env:
-          BASE_SHA: ${{ github.event.before }}
-          HEAD_SHA: ${{ github.sha }}
-        run: node scripts/check-native-version-bump.mjs
+          npx eas-cli@latest whoami
       - name: Publish update
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
           EXPO_PUBLIC_MAPTILER_KEY: ${{ secrets.EXPO_PUBLIC_MAPTILER_KEY }}
-          UPDATE_MESSAGE: ${{ github.event.head_commit.message }}
+          COMMIT_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -eu
           runtime_version="$(node -p "require('./app.json').expo.version")"
-          echo "Expo Update publish runtime version: ${runtime_version}" >> "$GITHUB_STEP_SUMMARY"
-          echo "Expo Update channel: ${EXPO_UPDATES_CHANNEL}" >> "$GITHUB_STEP_SUMMARY"
-          npx eas-cli@latest update --channel "$EXPO_UPDATES_CHANNEL" --message "$UPDATE_MESSAGE" --non-interactive
+          update_message="$(git log -1 --format=%s "$COMMIT_SHA")"
+          {
+            echo "## Mise à jour Expo publiée"
+            echo "- Runtime version : ${runtime_version}"
+            echo "- Canal : ${EXPO_UPDATES_CHANNEL}"
+            echo "- Commit : ${COMMIT_SHA}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          npx eas-cli@latest update --channel "$EXPO_UPDATES_CHANNEL" --message "$update_message" --non-interactive
