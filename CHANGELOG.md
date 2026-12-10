@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2 — 2026-12-10
+
+- Added English support that follows the device language.
+- Fixed the driver redirect loop for accounts without configured services.
+
 ## 1.0.0 — 2026-12-07
 
 ### Step 12 — polish, security, CI and release readiness
