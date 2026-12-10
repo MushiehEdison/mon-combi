@@ -158,6 +158,13 @@ export function useDriverDocuments() {
   } });
 }
 
+export class DriverVerificationSubmissionError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'DriverVerificationSubmissionError';
+  }
+}
+
 export async function submitDriverVerification(driverId: string): Promise<void> {
   // DEV-BYPASS: remove before launch
   const fakeSession = getDevBypassSession();
@@ -173,7 +180,18 @@ export async function submitDriverVerification(driverId: string): Promise<void> 
   }
   if (!supabase) throw new Error('supabase_configuration');
   const { error } = await supabase.rpc('submit_verification');
-  if (error) throw error;
+  if (error) {
+    const knownMessages = new Set([
+      'Connexion requise.',
+      'Votre compte conducteur n’est pas activé.',
+      'Profil conducteur introuvable.',
+      'Votre compte est déjà vérifié.',
+    ]);
+    if (error.message.startsWith('Éléments à compléter :') || knownMessages.has(error.message)) {
+      throw new DriverVerificationSubmissionError(error.message);
+    }
+    throw error;
+  }
 }
 
 export function useDriverTrips(past = false) {
