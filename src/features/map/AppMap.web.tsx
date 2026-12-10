@@ -3,6 +3,7 @@ import type { Map as MapLibreMap, Marker as MapLibreMarker } from 'maplibre-gl';
 import React, { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import i18n from '@/i18n';
 import { useTheme } from '@/theme/provider';
 import { mapTokens } from '@/theme/tokens';
 import { MapUnavailable } from './MapUnavailable';
@@ -259,7 +260,7 @@ function AppMapWebImpl({
       return;
     }
     const element = document.createElement('div');
-    element.setAttribute('aria-label', 'Votre position');
+    element.setAttribute('aria-label', i18n.t('common.map.userLocation'));
     element.style.width = '36px'; element.style.height = '36px'; element.style.borderRadius = '50%'; element.style.backgroundColor = `${colors.blue}3D`; element.style.display = 'grid'; element.style.placeItems = 'center';
     const dot = document.createElement('div');
     dot.style.width = '16px'; dot.style.height = '16px'; dot.style.borderRadius = '50%'; dot.style.backgroundColor = colors.blue; dot.style.border = `3px solid ${colors.surface}`; dot.style.boxSizing = 'border-box';
@@ -285,7 +286,7 @@ function AppMapWebImpl({
       return;
     }
     const element = document.createElement('div');
-    element.setAttribute('aria-label', 'Position du conducteur');
+    element.setAttribute('aria-label', i18n.t('common.map.driverLocation'));
     element.style.width = '40px'; element.style.height = '40px'; element.style.borderRadius = '50%'; element.style.backgroundColor = `${colors.orange}45`; element.style.display = 'grid'; element.style.placeItems = 'center';
     const arrow = document.createElement('span'); arrow.className = 'driver-arrow'; arrow.textContent = '↑'; arrow.style.width = '24px'; arrow.style.height = '24px'; arrow.style.display = 'grid'; arrow.style.placeItems = 'center'; arrow.style.borderRadius = '50%'; arrow.style.background = colors.orange; arrow.style.color = colors.white; arrow.style.font = '700 18px sans-serif'; arrow.style.transform = `rotate(${navigationActive ? 0 : driverHeading ?? 0}deg)`; arrow.style.border = `2px solid ${colors.surface}`; element.appendChild(arrow);
     driverMarker.current = new Marker({ element, anchor: 'center' }).setLngLat([driverLocation.longitude, driverLocation.latitude]).addTo(map);
@@ -299,7 +300,7 @@ function AppMapWebImpl({
 
 function createPinElement(pin: MapPin, selected: boolean, color: string, surface: string, text: string, white: string, onColor: string, onPress: () => void) {
   const root = document.createElement('button');
-  root.type = 'button'; root.setAttribute('aria-label', `${pin.name}, ${pin.city}${pin.waitingCount ? `, ${pin.waitingCount} voyageurs en attente` : ''}`); root.style.opacity = pin.muted ? '0.28' : '1'; root.style.border = '0'; root.style.padding = '0'; root.style.background = 'transparent'; root.style.display = 'flex'; root.style.flexDirection = 'column'; root.style.alignItems = 'center'; root.style.justifyContent = 'center'; root.style.width = `${mapTokens.markerTapSize}px`; root.style.height = `${mapTokens.markerTapSize}px`; root.style.cursor = 'pointer'; root.style.position = 'relative'; root.addEventListener('click', (event) => { event.stopPropagation(); onPress(); });
+  root.type = 'button'; root.setAttribute('aria-label', `${pin.name}, ${pin.city}${pin.waitingCount ? `, ${i18n.t('common.map.waitingCount', { count: pin.waitingCount })}` : ''}`); root.style.opacity = pin.muted ? '0.28' : '1'; root.style.border = '0'; root.style.padding = '0'; root.style.background = 'transparent'; root.style.display = 'flex'; root.style.flexDirection = 'column'; root.style.alignItems = 'center'; root.style.justifyContent = 'center'; root.style.width = `${mapTokens.markerTapSize}px`; root.style.height = `${mapTokens.markerTapSize}px`; root.style.cursor = 'pointer'; root.style.position = 'relative'; root.addEventListener('click', (event) => { event.stopPropagation(); onPress(); });
   if (selected) {
     const label = document.createElement('span'); label.textContent = pin.name; label.style.background = surface; label.style.color = text; label.style.padding = '6px 10px'; label.style.borderRadius = '10px'; label.style.marginBottom = '6px'; label.style.font = '600 12px Inter, sans-serif'; label.style.whiteSpace = 'nowrap'; label.style.boxShadow = `0 4px 14px ${text}26`; root.appendChild(label);
   }

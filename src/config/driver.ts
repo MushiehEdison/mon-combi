@@ -1,1 +1,1 @@
-export const DRIVER_VERIFICATION_EXPECTED_WAIT = '24 à 48 heures';
+export const DRIVER_VERIFICATION_EXPECTED_WAIT = { minimumHours: 24, maximumHours: 48 };

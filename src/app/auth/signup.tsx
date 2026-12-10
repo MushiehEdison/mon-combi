@@ -48,8 +48,13 @@ export default function SignupScreen() {
     setError('');
     try {
       if(!await activateDriver())return;
+      const refreshedProfile=await refreshProfile();
+      if(!refreshedProfile?.is_driver){
+        setDriverActivationPending(true);
+        setError(t('auth.errors.driverProfileActivationFailed'));
+        return;
+      }
       setRole('driver');
-      await refreshProfile();
       router.replace('/driver');
     } catch (activationError) {
       setError(t(`auth.errors.${getAuthErrorKey(activationError)}`));
@@ -87,11 +92,15 @@ export default function SignupScreen() {
         return;
       }
       if(role==='driver'){
-        setRole(role);
         if(!await activateDriver())return;
       }
+      const refreshedProfile=await refreshProfile();
+      if(role==='driver'&&!refreshedProfile?.is_driver){
+        setDriverActivationPending(true);
+        setError(t('auth.errors.driverProfileActivationFailed'));
+        return;
+      }
       setRole(role);
-      await refreshProfile();
       router.replace(role==='driver'?'/driver':'/passenger');
     } catch (authError) {
       const errorKey=getAuthErrorKey(authError);

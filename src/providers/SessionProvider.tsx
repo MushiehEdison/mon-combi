@@ -10,12 +10,13 @@ import { clearOfflineCache } from '@/services/offline-cache';
 // DEV-BYPASS: remove before launch
 import { clearDevBypass, DEV_AUTH_BYPASS_ENABLED, useDevBypassStore, type DevBypassSession } from '@/dev/auth-bypass';
 type Profile = Database['public']['Tables']['profiles']['Row'];
-type SessionState = { session: Session | null; user: User | null; profile: Profile | null; fakeSession: DevBypassSession | null; loading: boolean; configurationError: string | null; sessionExpired: boolean; refreshProfile: () => Promise<Profile | null | undefined>; signOut: () => Promise<void> };
+type SessionState = { session: Session | null; user: User | null; profile: Profile | null; fakeSession: DevBypassSession | null; loading: boolean; profileLoading: boolean; configurationError: string | null; sessionExpired: boolean; refreshProfile: () => Promise<Profile | null | undefined>; signOut: () => Promise<void> };
 const Context = createContext<SessionState | null>(null);
 export function SessionProvider({ children }: React.PropsWithChildren) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(Boolean(supabase));
+  const [profileLoading, setProfileLoading] = useState(Boolean(supabase));
   const [sessionExpired, setSessionExpired] = useState(false);
   // DEV-BYPASS: remove before launch
   const storedFakeSession = useDevBypassStore((state) => state.session);
@@ -36,16 +37,47 @@ export function SessionProvider({ children }: React.PropsWithChildren) {
   useEffect(() => {
     if (!supabase) return;
     let previousSession: Session | null = null;
-    supabase.auth.getSession().then(({ data }) => { setSession(data.session); previousSession = data.session; void fetchProfile(data.session?.user.id); setLoading(false); }).catch(() => setLoading(false));
+    let active = true;
+    void supabase.auth.getSession().then(async ({ data }) => {
+      if (!active) return;
+      setSession(data.session);
+      previousSession = data.session;
+      try {
+        await fetchProfile(data.session?.user.id);
+      } finally {
+        if (active) {
+          setProfileLoading(false);
+          setLoading(false);
+        }
+      }
+    }).catch(() => {
+      if (active) {
+        setProfileLoading(false);
+        setLoading(false);
+      }
+    });
     const { data: listener } = supabase.auth.onAuthStateChange((event, next) => {
       if (event === 'SIGNED_OUT' && previousSession && !signingOut.current) setSessionExpired(true);
       previousSession = next;
       setSession(next);
-      if (next?.user.id) queueMicrotask(() => { void fetchProfile(next.user.id); });
-      else setProfile(null);
+      if (next?.user.id) {
+        setProfileLoading(true);
+        queueMicrotask(() => {
+          if (!active) return;
+          void fetchProfile(next.user.id)
+            .catch((error: unknown) => {
+              console.error('Unable to load the signed-in profile', error);
+              setProfile(null);
+            })
+            .finally(() => { if (active) setProfileLoading(false); });
+        });
+      } else {
+        setProfile(null);
+        setProfileLoading(false);
+      }
       setLoading(false);
     });
-    return () => listener.subscription.unsubscribe();
+    return () => { active = false; listener.subscription.unsubscribe(); };
   }, [fetchProfile]);
   const signOut = useCallback(async () => {
     // DEV-BYPASS: remove before launch
@@ -65,6 +97,7 @@ export function SessionProvider({ children }: React.PropsWithChildren) {
     profile: effectiveProfile,
     fakeSession,
     loading: fakeSession ? false : loading,
+    profileLoading: fakeSession ? false : profileLoading,
     configurationError: fakeSession ? null : supabase ? null : supabaseConfigError,
     sessionExpired,
     refreshProfile: async () => {
@@ -73,7 +106,7 @@ export function SessionProvider({ children }: React.PropsWithChildren) {
       return fetchProfile(session?.user.id);
     },
     signOut,
-  }), [session, effectiveProfile, fakeSession, loading, sessionExpired, fetchProfile, signOut]);
+  }), [session, effectiveProfile, fakeSession, loading, profileLoading, sessionExpired, fetchProfile, signOut]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 export function useSession() { const value = useContext(Context); if (!value) throw new Error('useSession doit être utilisé dans SessionProvider.'); return value; }

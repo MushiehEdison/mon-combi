@@ -67,7 +67,7 @@ export default function DriverVerificationRoute() {
     { key: 'profile', state: profileComplete ? 'done' : 'current', route: '/driver/profile', title: t('driver.verification.steps.profile'), detail: profileComplete ? undefined : t('driver.verification.steps.completeProfile') },
     { key: 'vehicle', state: vehicleComplete ? 'done' : profileComplete ? 'current' : 'blocked', route: '/driver/vehicle', title: t('driver.verification.steps.vehicle'), detail: vehicleComplete ? undefined : t('driver.verification.steps.addVehicle') },
     { key: 'documents', state: documentsComplete ? 'done' : vehicleComplete ? 'current' : 'blocked', route: '/driver/documents', title: t('driver.verification.steps.documents'), detail: documentsComplete ? undefined : t('driver.verification.steps.sendDocuments') },
-    { key: 'review', state: status === 'en_verification' || status === 'valide' ? 'done' : documentsComplete ? 'current' : 'blocked', route: '/driver/documents', title: t('driver.verification.steps.review'), detail: status === 'en_verification' ? DRIVER_VERIFICATION_EXPECTED_WAIT : undefined },
+    { key: 'review', state: status === 'en_verification' || status === 'valide' ? 'done' : documentsComplete ? 'current' : 'blocked', route: '/driver/documents', title: t('driver.verification.steps.review'), detail: status === 'en_verification' ? t('driver.verification.expectedWaitDuration', DRIVER_VERIFICATION_EXPECTED_WAIT) : undefined },
     { key: 'final', state: status === 'valide' ? 'done' : status === 'refuse' ? 'current' : 'blocked', route: '/driver/documents', title: t(status === 'refuse' ? 'driver.verification.steps.rejected' : 'driver.verification.steps.verified'), detail: status === 'refuse' && driver.data.rejection_reason ? t('driver.verification.reason', { reason: driver.data.rejection_reason }) : undefined },
   ];
 
@@ -108,7 +108,7 @@ export default function DriverVerificationRoute() {
         </Card>
         <Card style={{ backgroundColor: colors.blueTint }}>
           <AppText variant="label" style={{ color: colors.blue }}>{t('driver.verification.nextStep')}</AppText>
-          <AppText style={{ color: colors.blue }}>{t('driver.verification.expectedWait', { wait: DRIVER_VERIFICATION_EXPECTED_WAIT })}</AppText>
+          <AppText style={{ color: colors.blue }}>{t('driver.verification.expectedWait', { wait: t('driver.verification.expectedWaitDuration', DRIVER_VERIFICATION_EXPECTED_WAIT) })}</AppText>
         </Card>
         {submitError ? <ErrorState title={t('driver.verification.submitError')} onRetry={() => void submit()} /> : null}
         <Button loading={busy} disabled={!canSubmit} onPress={() => void submit()}>{t('driver.verification.submit')}</Button>

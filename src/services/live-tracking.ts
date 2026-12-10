@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
+import i18n from '@/i18n';
 import { supabase } from '@/services/supabase';
 // DEV-BYPASS: remove before launch
 import { isDevBypassActive } from '@/dev/auth-bypass';
@@ -75,8 +76,8 @@ export async function startDriverTracking(tripId: string) {
           timeInterval: 7000,
           distanceInterval: 0,
           foregroundService: {
-            notificationTitle: 'Trajet en cours',
-            notificationBody: 'Votre position est partagée avec les passagers de ce trajet.',
+            notificationTitle: i18n.t('driver.trips.status.en_cours'),
+            notificationBody: i18n.t('tracking.locationSharedBody'),
             killServiceOnDestroy: false,
           },
         });

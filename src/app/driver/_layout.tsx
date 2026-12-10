@@ -2,14 +2,10 @@ import { Clock, Home, Map, UserRound, Wallet } from 'lucide-react-native';
 import { Tabs } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { FloatingTabBar } from '@/components/tab-options';
-import { useDriverProfile } from '@/features/driver/data';
-import { router, type Href, useSegments } from 'expo-router';
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 
 export default function DriverTabsLayout() {
   const { t } = useTranslation();
-  const driverProfile=useDriverProfile();const segments=useSegments() as string[];
-  useEffect(()=>{const screen=String(segments[1]);if(segments[0]==='driver'&&driverProfile.data&&driverProfile.data.services.length===0&&!['services','vehicle','documents','verification'].includes(screen))router.replace('/driver/services' as unknown as Href);},[driverProfile.data,segments]);
   const tabs = useMemo(() => [
     { name: 'index', label: t('common.tabs.home'), icon: Home },
     { name: 'map', label: t('common.tabs.map'), icon: Map },

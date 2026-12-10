@@ -11,6 +11,8 @@ import '@/services/live-tracking';
 import { ThemeProvider, useTheme } from '@/theme/provider';
 import { SessionLoadingScreen, SessionProvider, useSession } from '@/providers/SessionProvider';
 import { useActiveRole } from '@/features/auth/active-role';
+import { getNavigationTarget } from '@/features/auth/navigation-decision';
+import { useDriverProfile } from '@/features/driver/data';
 import * as Notifications from 'expo-notifications';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { AppUpdateNotices } from '@/components/updates/AppUpdateNotices';
@@ -27,19 +29,13 @@ if (__DEV__) {
 }
 void SplashScreen.preventAutoHideAsync();
 function NavigationGate() {
-  const { session, profile, fakeSession, loading, sessionExpired } = useSession();
+  const { session, profile, fakeSession, loading, profileLoading, sessionExpired } = useSession();
   const { activeRole, hydrated } = useActiveRole();
   const router = useRouter(); const segments = useSegments(); const navigationState = useRootNavigationState();
-  const didGate = useRef(false);
-  const lastRedirect = useRef<{ target: string; requestedAt: number } | null>(null);
+  const driverProfile = useDriverProfile();
+  const pendingTarget = useRef<string | null>(null);
   useEffect(() => {
-    if (loading || !hydrated || !navigationState?.key) return;
-    const redirect = (target: string) => {
-      const requestedAt = Date.now();
-      if (lastRedirect.current?.target === target && requestedAt - lastRedirect.current.requestedAt < 1000) return;
-      lastRedirect.current = { target, requestedAt };
-      router.replace(target as Href);
-    };
+    if (loading || profileLoading || !hydrated || !navigationState?.key) return;
     const group = segments[0];
     if (String(group) === 'legal') return;
     if (String(group) === 'dev') {
@@ -58,17 +54,29 @@ function NavigationGate() {
       return;
     }
     if (fakeSession) return;
-    if (session && ['search', 'request', 'request-report', 'notifications', 'payment', 'settings'].includes(String(group))) return;
-    if (session && profile) {
-      didGate.current = true;
-      const role = activeRole === 'driver' && profile.is_driver ? 'driver' : profile.is_passenger ? 'passenger' : profile.is_driver ? 'driver' : null;
-      if (role) { if (activeRole !== role) useActiveRole.getState().setActiveRole(role); const target = role === 'driver' ? '/driver' : '/passenger'; if (group !== role) redirect(target); }
-      else if (group !== 'role') redirect('/role');
-    } else if (session) { return; }
-    else if (sessionExpired) redirect('/auth/login');
-    else if (String(group) !== 'auth' && group !== 'role' && group !== '(intro)' && group !== 'splash' && !String(group ?? '').startsWith('intro')) redirect('/splash');
-    didGate.current = false;
-  }, [session, profile, fakeSession, loading, hydrated, activeRole, sessionExpired, navigationState?.key, segments, router]);
+    const target = getNavigationTarget({
+      authenticated: Boolean(session),
+      sessionExpired,
+      profileLoaded: !profileLoading,
+      profile,
+      roleHydrated: hydrated,
+      activeRole,
+      driverProfileLoaded: !driverProfile.isLoading,
+      driverProfile: driverProfile.data ?? null,
+      currentSegments: segments.map(String),
+    });
+    if (!target) {
+      pendingTarget.current = null;
+      return;
+    }
+    if (pendingTarget.current === target) return;
+    pendingTarget.current = target;
+    if (session && profile && target !== '/role') {
+      const role = target.startsWith('/driver') ? 'driver' : target.startsWith('/passenger') ? 'passenger' : null;
+      if (role && activeRole !== role) useActiveRole.getState().setActiveRole(role);
+    }
+    router.replace(target as Href);
+  }, [session, profile, fakeSession, loading, profileLoading, hydrated, activeRole, sessionExpired, navigationState?.key, segments, driverProfile.isLoading, driverProfile.data, router]);
   return null;
 }
 function NavigationFrame() {

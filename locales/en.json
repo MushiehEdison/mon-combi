@@ -1,0 +1,6 @@
+{
+  "NSLocationWhenInUseUsageDescription": "Your location is shared with passengers only during an active trip.",
+  "NSLocationAlwaysAndWhenInUseUsageDescription": "Your location remains shared with passengers only during an active trip, even when the app is in the background.",
+  "NSPhotoLibraryUsageDescription": "Allow Mon Combi to select your photos for your vehicle and profile verification.",
+  "NSCameraUsageDescription": "Allow Mon Combi to photograph the documents required for verification and scan passenger boarding codes."
+}

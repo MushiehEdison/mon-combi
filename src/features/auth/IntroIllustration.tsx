@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import {
@@ -19,13 +20,14 @@ function getIllustrationSource(name: IntroIllustrationName) {
 }
 
 export function IntroIllustration({ illustration, style }: { illustration: IntroIllustrationName; style?: StyleProp<ViewStyle> }) {
+  const { t } = useTranslation();
   return <View style={[styles.container, style]}>
     <View style={[styles.imageFrame, { aspectRatio: 750 / 500 }]}>
       <Image
         source={getIllustrationSource(illustration)}
         style={styles.image}
         contentFit="contain"
-        accessibilityLabel="Illustration : covoiturage entre deux villes"
+        accessibilityLabel={t('common.intro.previewIllustration')}
         accessible={false}
       />
     </View>

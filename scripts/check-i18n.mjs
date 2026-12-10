@@ -5,8 +5,10 @@ import ts from 'typescript';
 const root = process.cwd();
 const sourceRoot = path.join(root, 'src');
 const frenchFile = path.join(sourceRoot, 'i18n/fr.json');
+const englishFile = path.join(sourceRoot, 'i18n/en.json');
 const tsconfigFile = path.join(root, 'tsconfig.json');
 const french = JSON.parse(fs.readFileSync(frenchFile, 'utf8'));
+const english = JSON.parse(fs.readFileSync(englishFile, 'utf8'));
 const config = ts.readConfigFile(tsconfigFile, ts.sys.readFile);
 
 if (config.error) {
@@ -45,6 +47,41 @@ function flattenTranslations(value, prefix = '', result = new Set()) {
 }
 
 const frenchKeys = flattenTranslations(french);
+const englishKeys = flattenTranslations(english);
+const localeErrors = [];
+
+function sorted(values) {
+  return [...values].sort();
+}
+
+for (const key of sorted(new Set([...frenchKeys, ...englishKeys]))) {
+  if (!frenchKeys.has(key)) localeErrors.push(`English-only key: ${key}`);
+  else if (!englishKeys.has(key)) localeErrors.push(`Missing English key: ${key}`);
+}
+
+function getTranslation(value, key) {
+  return key.split('.').reduce((current, part) => current?.[part], value);
+}
+
+function placeholders(value) {
+  return sorted([...value.matchAll(/{{\s*([^{}]+?)\s*}}/g)].map((match) => match[1]));
+}
+
+for (const key of sorted(new Set([...frenchKeys].filter((item) => englishKeys.has(item))))) {
+  const frPlaceholders = placeholders(getTranslation(french, key));
+  const enPlaceholders = placeholders(getTranslation(english, key));
+  if (JSON.stringify(frPlaceholders) !== JSON.stringify(enPlaceholders)) {
+    localeErrors.push(`Placeholder mismatch: ${key} (fr: ${frPlaceholders.join(', ') || 'none'}; en: ${enPlaceholders.join(', ') || 'none'})`);
+  }
+}
+
+for (const key of sorted(new Set([...frenchKeys, ...englishKeys]))) {
+  if (/_one$/.test(key) && ![...frenchKeys, ...englishKeys].includes(key.replace(/_one$/, '_other'))) {
+    localeErrors.push(`Missing _other plural form for: ${key.replace(/_one$/, '')}`);
+  } else if (/_other$/.test(key) && ![...frenchKeys, ...englishKeys].includes(key.replace(/_other$/, '_one'))) {
+    localeErrors.push(`Missing _one plural form for: ${key.replace(/_other$/, '')}`);
+  }
+}
 
 function unique(values) {
   return [...new Set(values)];
@@ -330,6 +367,8 @@ function suggestionsFor(key) {
 }
 
 console.log(`French i18n audit: ${sourceFiles.length} source files, ${frenchKeys.size} French strings, ${references.length} resolved references`);
+console.log(`English/French parity: ${localeErrors.length ? 'failed' : 'passed'}`);
+for (const error of localeErrors) console.log(`  ${error}`);
 console.log('\nMissing keys by screen:');
 if (!groupedMissing.size) console.log('  None');
 for (const [screen, keys] of groupedMissing) {
@@ -355,4 +394,4 @@ const unusedKeys = [...frenchKeys].filter((key) => !usedKeys.has(key)).sort();
 console.log(`\nUnused French keys (${unusedKeys.length}):`);
 for (const key of unusedKeys) console.log(`  ${key}`);
 
-if (groupedMissing.size || unresolved.length) process.exitCode = 1;
+if (groupedMissing.size || unresolved.length || localeErrors.length) process.exitCode = 1;

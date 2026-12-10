@@ -1,25 +1,36 @@
-const LOCALE = 'fr-FR';
+import i18n from '../i18n';
+
 const TIME_ZONE = 'Africa/Douala';
 
+function getLocale(): string {
+  return i18n.resolvedLanguage === 'en' ? 'en-GB' : 'fr-FR';
+}
+
 export function formatTime(value: string | Date): string {
-  const parts = new Intl.DateTimeFormat(LOCALE, { timeZone: TIME_ZONE, hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).formatToParts(value instanceof Date ? value : new Date(value));
+  const date = value instanceof Date ? value : new Date(value);
+  const parts = new Intl.DateTimeFormat(getLocale(), {
+    timeZone: TIME_ZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
   const hour = parts.find((part) => part.type === 'hour')?.value ?? '0';
   const minute = parts.find((part) => part.type === 'minute')?.value ?? '00';
-  return `${Number(hour)}h${minute}`;
+  return i18n.resolvedLanguage === 'en' ? `${hour}:${minute}` : `${Number(hour)}h${minute}`;
 }
 
 export function formatDate(value: string | Date): string {
-  return new Intl.DateTimeFormat(LOCALE, { timeZone: TIME_ZONE, weekday: 'long', day: 'numeric', month: 'long' }).format(value instanceof Date ? value : new Date(value));
+  return new Intl.DateTimeFormat(getLocale(), { timeZone: TIME_ZONE, weekday: 'long', day: 'numeric', month: 'long' }).format(value instanceof Date ? value : new Date(value));
 }
 
 export function formatMoney(value: number): string {
-  const amount = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 }).format(value);
+  const amount = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 }).format(value);
   return `${amount} FCFA`;
 }
 
 export function formatDistance(meters: number): string {
   if (meters < 1000) return `${Math.round(meters)} m`;
-  return `${new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(meters / 1000)} km`;
+  return `${new Intl.NumberFormat(getLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(meters / 1000)} km`;
 }
 
 export function formatDuration(seconds: number): string {

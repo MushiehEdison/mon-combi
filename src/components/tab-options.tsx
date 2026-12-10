@@ -36,28 +36,26 @@ const PILL_HORIZONTAL_PADDING = 10;
 const ICON_LABEL_GAP = 8;
 const TAB_SWITCH_TIMING = { duration: 240, easing: Easing.out(Easing.cubic) };
 const LABEL_FADE_TIMING = { duration: 160, easing: Easing.inOut(Easing.quad) };
-const SHORT_LABELS: Record<string, string> = {
-  index: 'Accueil',
-  point: 'Point',
-  destinations: 'Trajets',
-  settings: 'Régl.',
-  map: 'Carte',
-  history: 'Hist.',
-  payments: 'Paiem.',
-  profile: 'Profil',
-};
-const ACCESSIBILITY_LABELS: Record<string, string> = {
-  index: 'Accueil',
-  point: 'Point de rencontre',
-  destinations: 'Trajets',
-  settings: 'Paramètres',
-  map: 'Carte',
-  history: 'Historique',
-  payments: 'Paiements',
-  profile: 'Profil',
+const TAB_KEYS: Record<string, string> = {
+  index: 'home',
+  point: 'point',
+  destinations: 'destinations',
+  settings: 'settings',
+  map: 'map',
+  history: 'history',
+  payments: 'payments',
+  profile: 'profile',
 };
 const DRIVER_TABS = ['index', 'map', 'history', 'payments', 'profile'] as const;
 const PASSENGER_TABS = ['index', 'point', 'destinations', 'settings'] as const;
+
+function tabLabel(key: string, t: (key: string) => string): string {
+  return t(`common.tabs.${TAB_KEYS[key] ?? key}`);
+}
+
+function tabAccessibilityLabel(key: string, t: (key: string) => string): string {
+  return t(key === 'point' ? 'common.tabs.pointAccessibility' : `common.tabs.${TAB_KEYS[key] ?? key}`);
+}
 
 function TabBarItemView({
   item,
@@ -262,20 +260,21 @@ export function FloatingTabBar({
   icons,
   capsuleTransparent = false,
 }: BottomTabBarProps & { icons: Record<string, LucideIcon>; capsuleTransparent?: boolean }) {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const items = useMemo(
     () => state.routes
       .filter((route) => icons[route.name])
       .map((route) => {
-        const label = descriptors[route.key].options.title ?? route.name;
+        const label = tabLabel(route.name, t);
         return {
           key: route.key,
-          label: SHORT_LABELS[route.name] ?? label,
-          accessibilityLabel: ACCESSIBILITY_LABELS[route.name] ?? label,
+          label,
+          accessibilityLabel: tabAccessibilityLabel(route.name, t),
           Icon: icons[route.name],
         };
       }),
-    [descriptors, icons, state.routes],
+    [icons, state.routes, t],
   );
   const activeKey = state.routes[state.index]?.key;
   const activeIndex = items.findIndex((item) => item.key === activeKey);
@@ -307,8 +306,8 @@ function getPreviewItems(keys: readonly string[], labelFor: (key: string) => str
   };
   return keys.map((key) => ({
     key,
-    label: SHORT_LABELS[key],
-    accessibilityLabel: ACCESSIBILITY_LABELS[key] ?? labelFor(key),
+    label: labelFor(key),
+    accessibilityLabel: key === 'point' ? labelFor('pointAccessibility') : labelFor(key),
     Icon: icons[key],
   }));
 }

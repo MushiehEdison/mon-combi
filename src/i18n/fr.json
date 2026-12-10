@@ -6,6 +6,7 @@
     "retour": "Retour",
     "annuler": "Annuler",
     "réessayer": "Réessayer",
+    "missingTranslation": "Texte indisponible pour le moment.",
     "oui": "Oui",
     "non": "Non",
     "chargement": "Chargement…",
@@ -85,6 +86,10 @@
       "resetNorth": "Réorienter la carte vers le nord",
       "locateMe": "Me localiser",
       "locating": "Recherche de votre position…",
+      "userLocation": "Votre position",
+      "driverLocation": "Position du conducteur",
+      "waitingCount_one": "{{count}} voyageur en attente",
+      "waitingCount_other": "{{count}} voyageurs en attente",
       "locationDenied": "Position non autorisée. La carte est centrée sur Douala.",
       "locationUnavailable": "Position indisponible. La carte est centrée sur Douala.",
       "distanceFromUser": "{{distance}} de votre position",
@@ -137,6 +142,7 @@
       "history": "Historique",
       "payments": "Paiements",
       "profile": "Profil",
+      "pointAccessibility": "Point de rencontre",
       "passengerHomeTitle": "Vos prochains trajets",
       "passengerHomeBody": "Les trajets disponibles apparaîtront ici.",
       "pointTitle": "Point de rendez-vous",
@@ -482,15 +488,19 @@
   },
   "settings": {
     "notifications": "Notifications",
+    "notificationChannelName": "Notifications Mon Combi",
+    "notificationChannelDescription": "Mises à jour de vos trajets et de vos demandes.",
     "helpContact": "Aide et contact",
     "about": "À propos · version {{version}}",
     "aboutTitle": "À propos",
     "passengerHistory": "Consulter vos réservations passées",
     "language": {
       "title": "Langue",
-      "description": "L’application est actuellement disponible en français.",
+      "description": "L’application suit la langue de votre appareil, en français ou en anglais.",
       "french": "Français",
-      "current": "Langue actuelle"
+      "english": "Anglais",
+      "current": "Langue actuelle",
+      "followsDevice": "Suit automatiquement la langue de votre appareil."
     },
     "notificationsDescription": "Choisissez les catégories d’alertes que vous souhaitez retrouver sur cet appareil.",
     "notificationsLocalOnly": "Ce réglage est conservé sur cet appareil. Il ne modifie pas encore les notifications envoyées ni les autorisations du téléphone.",
@@ -806,6 +816,7 @@
       "openStep": "Ouvrir cette étape",
       "nextStep": "Que se passe-t-il ensuite ?",
       "expectedWait": "Après l’envoi, l’équipe examine votre dossier sous {{wait}}.",
+      "expectedWaitDuration": "{{minimumHours}} à {{maximumHours}} heures",
       "stepState": {
         "done": "Terminé",
         "current": "À faire",
@@ -997,7 +1008,8 @@
     "lastLocation": "Dernière position il y a {{minutes}} min",
     "etaMinutes": "Arrivée estimée dans {{minutes}} min",
     "etaApproximateMinutes": "Arrivée estimée à environ {{minutes}} min",
-    "locationUnavailable": "Position indisponible pour le moment."
+    "locationUnavailable": "Position indisponible pour le moment.",
+    "locationSharedBody": "Votre position est partagée avec les passagers de ce trajet."
   },
   "appUpdates": {
     "ready": "Mise à jour prête",

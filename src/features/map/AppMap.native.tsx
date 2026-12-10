@@ -2,6 +2,7 @@ import type { Feature, LineString } from 'geojson';
 import { Navigation } from 'lucide-react-native';
 import React, { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { NativeModules, StyleSheet, View } from 'react-native';
+import i18n from '@/i18n';
 import { AppText } from '@/components/base';
 import { useTheme } from '@/theme/provider';
 import { mapTokens, spacing } from '@/theme/tokens';
@@ -17,7 +18,7 @@ type PendingCameraCommand =
 
 const PinMarker = memo(function PinMarker({ pin, selected, color, surface, text, white, onColor, muted, offset, coordinate, onPress, MarkerComponent }: { pin: MapPin; selected: boolean; color: string; surface: string; text: string; white: string; onColor: string; muted: boolean; offset: [number, number]; coordinate: MapPin['coordinate']; onPress: () => void; MarkerComponent: typeof import('@maplibre/maplibre-react-native').Marker }) {
   return <MarkerComponent id={pin.id} lngLat={[coordinate.longitude, coordinate.latitude]} offset={offset} anchor="bottom" onPress={onPress}>
-    <View accessible accessibilityRole="button" accessibilityLabel={`${pin.name}, ${pin.city}${pin.waitingCount ? `, ${pin.waitingCount} voyageurs en attente` : ''}`} style={[styles.markerWrap,{opacity:muted?0.28:1}]}>
+    <View accessible accessibilityRole="button" accessibilityLabel={`${pin.name}, ${pin.city}${pin.waitingCount ? `, ${i18n.t('common.map.waitingCount', { count: pin.waitingCount })}` : ''}`} style={[styles.markerWrap,{opacity:muted?0.28:1}]}>
       {selected ? <View style={[styles.label, { backgroundColor: surface }]}><AppText variant="caption" numberOfLines={1} style={{ color: text }}>{pin.name}</AppText></View> : null}
       <View style={[styles.pinShape, { width: selected ? 32 : 26, height: selected ? 32 : 26, backgroundColor: color, borderBottomRightRadius: selected ? 5 : 4 }]}><View style={[styles.pinDot, { backgroundColor: white }]} /></View>
       {pin.waitingCount ? <View style={[styles.countBadge, { backgroundColor: color }]}><AppText variant="caption" style={[styles.countText, { color: onColor }]}>{pin.waitingCount}</AppText></View> : null}
@@ -191,8 +192,8 @@ function AppMapNativeImpl({
       <Layer id="selected-route-line" type="line" source="selected-route-source" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': colors.blue, 'line-width': mapTokens.routeLineWidth }} />
     </GeoJSONSource> : null}
     {mapCompletedRoute ? <GeoJSONSource id="completed-route-source" data={mapCompletedRoute}><Layer id="completed-route-line" type="line" source="completed-route-source" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': colors.textMuted, 'line-width': mapTokens.routeLineWidth }} /></GeoJSONSource> : null}
-    {userLocation ? <Marker id="user-location" lngLat={[userLocation.longitude, userLocation.latitude]} anchor="center"><View accessible accessibilityLabel="Votre position" style={[styles.userHalo, { backgroundColor: `${colors.blue}3D` }]}><View style={[styles.userDot, { backgroundColor: colors.blue, borderColor: colors.surface }]} /></View></Marker> : null}
-    {driverLocation ? <Marker id="driver-location" lngLat={[driverLocation.longitude, driverLocation.latitude]} anchor="center"><View accessible accessibilityLabel="Position du conducteur" style={[styles.userHalo, { backgroundColor: `${colors.orange}45` }]}><View style={{ transform: [{ rotate: `${navigationActive ? 0 : driverHeading ?? 0}deg` }] }}><Navigation size={18} color={colors.orange} fill={colors.surface} /></View></View></Marker> : null}
+    {userLocation ? <Marker id="user-location" lngLat={[userLocation.longitude, userLocation.latitude]} anchor="center"><View accessible accessibilityLabel={i18n.t('common.map.userLocation')} style={[styles.userHalo, { backgroundColor: `${colors.blue}3D` }]}><View style={[styles.userDot, { backgroundColor: colors.blue, borderColor: colors.surface }]} /></View></Marker> : null}
+    {driverLocation ? <Marker id="driver-location" lngLat={[driverLocation.longitude, driverLocation.latitude]} anchor="center"><View accessible accessibilityLabel={i18n.t('common.map.driverLocation')} style={[styles.userHalo, { backgroundColor: `${colors.orange}45` }]}><View style={{ transform: [{ rotate: `${navigationActive ? 0 : driverHeading ?? 0}deg` }] }}><Navigation size={18} color={colors.orange} fill={colors.surface} /></View></View></Marker> : null}
     {stopMarkers}
     {markers}
   </NativeMap>;

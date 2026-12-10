@@ -4,6 +4,7 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
+import i18n from '@/i18n';
 import { supabase } from '@/services/supabase';
 import { stopTrackingForSignOut } from '@/services/live-tracking';
 // DEV-BYPASS: remove before launch
@@ -28,8 +29,8 @@ export async function registerPushToken(): Promise<boolean | null> {
   if (Platform.OS === 'web' || !Device.isDevice || !supabase) return null;
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('default', {
-      name: 'Notifications Mon Combi',
-      description: 'Mises à jour de vos trajets et de vos demandes.',
+      name: i18n.t('settings.notificationChannelName'),
+      description: i18n.t('settings.notificationChannelDescription'),
       importance: AndroidImportance.DEFAULT,
       vibrationPattern: [0, 250, 250, 250],
     });

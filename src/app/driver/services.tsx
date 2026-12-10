@@ -1,6 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
@@ -38,7 +37,6 @@ export default function DriverServicesRoute() {
   const vehicle = useDriverVehicle();
   const points = usePickupPoints();
   const config = useConfig();
-  const client = useQueryClient();
   const ownerId = fakeSession?.profile.id ?? user?.id;
   const minPrice = Number(config.data?.partage_price_min ?? 0);
   const maxPrice = Number(config.data?.partage_price_max ?? 0);
@@ -130,7 +128,8 @@ export default function DriverServicesRoute() {
           throw new Error('local_preferences_storage');
         }
       }
-      await client.invalidateQueries({ queryKey: ['driver-profile', ownerId] });
+      const refreshedProfile = await profile.refetch();
+      if (refreshedProfile.isError) throw refreshedProfile.error;
       router.replace('/driver');
     } catch (caught) {
       if (!(caught instanceof Error && caught.message === 'local_preferences_storage')) {
