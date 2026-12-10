@@ -1,5 +1,5 @@
 import { ArrowLeft, MapPin, Navigation, Route, type LucideIcon } from 'lucide-react-native';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import React from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -28,10 +28,10 @@ export function BrandTile({ size = LOGO_SIZING.brandTile.size }: { size?: number
 }
 
 /** Page header: [back square or brand tile] [centred title] [right slot]. */
-export function PageHeader({ title, back = false, onBack, right }: { title: string; back?: boolean; onBack?: () => void; right?: React.ReactNode }) {
+export function PageHeader({ title, back = false, onBack, fallbackHref, right }: { title: string; back?: boolean; onBack?: () => void; fallbackHref?: Href; right?: React.ReactNode }) {
   const { t } = useTranslation();
   return <View style={styles.header}>
-    <View style={styles.side}>{back ? <SquareButton Icon={ArrowLeft} label={t('common.retour')} onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))} /> : <BrandTile />}</View>
+    <View style={styles.side}>{back ? <SquareButton Icon={ArrowLeft} label={t('common.retour')} onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace(fallbackHref ?? '/')))} /> : <BrandTile />}</View>
     <AppText accessibilityRole="header" variant="section" numberOfLines={1} style={styles.headerTitle}>{title}</AppText>
     <View style={[styles.side, { alignItems: 'flex-end' }]}>{right}</View>
   </View>;

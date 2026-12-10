@@ -146,10 +146,10 @@ export default function DriverServicesRoute() {
   });
 
   if (profile.isLoading || vehicle.isLoading || config.isLoading || points.isLoading || savedPreferences.isLoading) {
-    return <Screen style={styles.screen}><ScreenHeader back title={t('driver.services.title')} /><Skeleton height={spacing.x8 * 4} /><Skeleton height={spacing.x8 * 4} /></Screen>;
+    return <Screen style={styles.screen}><ScreenHeader back fallbackHref="/driver" title={t('driver.services.title')} /><Skeleton height={spacing.x8 * 4} /><Skeleton height={spacing.x8 * 4} /></Screen>;
   }
   if (profile.isError || !profile.data || vehicle.isError || config.isError || points.isError || savedPreferences.isError) {
-    return <Screen style={styles.screen}><ScreenHeader back title={t('driver.services.title')} /><ErrorState title={t('driver.error')} onRetry={() => { void profile.refetch(); void vehicle.refetch(); void config.refetch(); void points.refetch(); void savedPreferences.refetch(); }} /><OfflineBanner /></Screen>;
+    return <Screen style={styles.screen}><ScreenHeader back fallbackHref="/driver" title={t('driver.services.title')} /><ErrorState title={t('driver.error')} onRetry={() => { void profile.refetch(); void vehicle.refetch(); void config.refetch(); void points.refetch(); void savedPreferences.refetch(); }} /><OfflineBanner /></Screen>;
   }
   const pickupPoints = points.data ?? [];
 
@@ -180,7 +180,7 @@ export default function DriverServicesRoute() {
   return (
     <Screen style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <ScreenHeader back title={t('driver.services.title')} />
+        <ScreenHeader back fallbackHref="/driver" title={t('driver.services.title')} />
         <AppText style={{ color: colors.textMuted }}>{t('driver.services.subtitle')}</AppText>
         {!verified ? <Card style={{ backgroundColor: colors.blueTint }}><AppText style={{ color: colors.blue }}>{t('driver.services.lockedUntilVerified')}</AppText></Card> : null}
         {!vehicle.data ? <Card style={styles.serviceCard}><AppText>{t('driver.services.vehicleRequired')}</AppText><Button variant="secondary" onPress={() => router.push('/driver/vehicle' as Href)}>{t('driver.services.openVehicle')}</Button></Card> : null}

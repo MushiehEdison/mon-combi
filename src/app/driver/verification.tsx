@@ -30,10 +30,10 @@ export default function DriverVerificationRoute() {
   const ownerId = fakeSession?.profile.id ?? user?.id;
 
   if (driver.isLoading || vehicle.isLoading || documents.isLoading) {
-    return <Screen style={styles.screen}><ScreenHeader back title={t('driver.verification.title')} /><Skeleton height={spacing.x8 * 4} /><Skeleton height={spacing.x8 * 4} /></Screen>;
+    return <Screen style={styles.screen}><ScreenHeader back fallbackHref="/driver" title={t('driver.verification.title')} /><Skeleton height={spacing.x8 * 4} /><Skeleton height={spacing.x8 * 4} /></Screen>;
   }
   if (driver.isError || !driver.data || vehicle.isError || documents.isError) {
-    return <Screen style={styles.screen}><ScreenHeader back title={t('driver.verification.title')} /><ErrorState title={t('driver.error')} onRetry={() => { void driver.refetch(); void vehicle.refetch(); void documents.refetch(); }} /><OfflineBanner /></Screen>;
+    return <Screen style={styles.screen}><ScreenHeader back fallbackHref="/driver" title={t('driver.verification.title')} /><ErrorState title={t('driver.error')} onRetry={() => { void driver.refetch(); void vehicle.refetch(); void documents.refetch(); }} /><OfflineBanner /></Screen>;
   }
 
   const status = driver.data.verification_status;
@@ -81,7 +81,7 @@ export default function DriverVerificationRoute() {
   return (
     <Screen style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
-        <ScreenHeader back title={t('driver.verification.title')} />
+        <ScreenHeader back fallbackHref="/driver" title={t('driver.verification.title')} />
         <Card style={styles.summary}>
           <View style={styles.heading}>
             <AppText variant="section">{t(`driver.verification.${status}`)}</AppText>

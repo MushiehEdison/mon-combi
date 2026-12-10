@@ -45,12 +45,10 @@ function NavigationFrame() {
   const navigationRouter = useRouter();
   const driverProfile = useDriverProfile();
   const pendingTarget = useRef<string | null>(null);
-  const rawPathname = Platform.OS === 'web' && typeof window !== 'undefined'
-    ? window.location.pathname
-    : pathname;
   const configuredBasePath = Constants.expoConfig?.experiments?.baseUrl;
   const basePath = typeof configuredBasePath === 'string' ? configuredBasePath : '';
-  const normalizedPath = stripBasePath(rawPathname, basePath);
+  const currentPathname = pathname ?? '/';
+  const normalizedPath = stripBasePath(currentPathname, basePath);
   const isDriverPath = normalizedPath === '/driver' || normalizedPath.startsWith('/driver/');
   const role = fakeSession?.role ?? (
     activeRole === 'driver' && profile?.is_driver
@@ -64,7 +62,7 @@ function NavigationFrame() {
             : null
   );
   const decision = getNavigationDecision({
-    pathname: rawPathname,
+    pathname: currentPathname,
     basePath,
     authenticated: Boolean(fakeSession || session),
     sessionExpired,
@@ -84,6 +82,8 @@ function NavigationFrame() {
     },
   });
   const redirectTarget = decision.kind === 'redirect' ? decision.target : null;
+  const [initialLoadComplete, setInitialLoadComplete] = useState(false);
+  if (!initialLoadComplete && decision.kind === 'allow') setInitialLoadComplete(true);
   useEffect(() => {
     if (!redirectTarget) {
       pendingTarget.current = null;
@@ -106,7 +106,7 @@ function NavigationFrame() {
     <StatusBar style={resolved === 'sombre' ? 'light' : 'dark'} />
     <AppUpdateNotices>
       <View style={{ flex: 1, backgroundColor: colors.background }}>
-        {decision.kind !== 'allow'
+        {!initialLoadComplete && decision.kind !== 'allow'
           ? <View style={{ flex: 1, backgroundColor: colors.background }}>{offline ? <OfflineBanner /> : null}<SessionLoadingScreen /></View>
           : <View style={{ flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: colors.background }}>{offline ? <OfflineBanner /> : null}<DevBypassBadge /><View style={{ flex: 1 }}><Stack screenOptions={{ headerShown: false, animation: 'slide_from_right', animationDuration: 280 }} /></View></View>}
       </View>

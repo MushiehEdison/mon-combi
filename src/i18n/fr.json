@@ -847,6 +847,7 @@
         "vehicle": "Véhicule ajouté",
         "addVehicle": "Ajoutez les informations et la photo de votre véhicule.",
         "cargoVehicle": "Pour le service Cargo, choisissez un pick-up ou un camion.",
+        "services": "Choisissez vos services.",
         "documents": "Documents envoyés",
         "sendDocuments": "Ajoutez les justificatifs requis et envoyez le dossier.",
         "review": "Examen du dossier",

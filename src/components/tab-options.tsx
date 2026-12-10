@@ -2,7 +2,7 @@ import { Clock, Home, Map as MapIcon, MapPin, Settings, UserRound, Wallet } from
 import type { BottomTabBarProps } from 'expo-router/build/layouts/Tabs';
 import type { LucideIcon } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, useWindowDimensions, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import Animated, {
@@ -31,6 +31,10 @@ type TabBarVisualProps = {
 
 const TAB_SWITCH_TIMING = { duration: 180, easing: Easing.out(Easing.cubic) };
 const LABEL_FADE_TIMING = { duration: 120, easing: Easing.out(Easing.quad) };
+type WebTextStyle = TextStyle & { whiteSpace: 'nowrap'; textOverflow: 'clip' };
+const WEB_NO_WRAP_STYLE: WebTextStyle | null = Platform.OS === 'web'
+  ? { whiteSpace: 'nowrap', textOverflow: 'clip' }
+  : null;
 const TAB_KEYS: Record<string, string> = {
   index: 'home',
   point: 'point',
@@ -186,6 +190,7 @@ function TabBarItemView({
                     width: textWidth,
                     fontSize: TAB_BAR_SIZING.baseLabelSize * textScale,
                   },
+                  WEB_NO_WRAP_STYLE,
                 ]}
               >
                 {item.label}

@@ -181,8 +181,8 @@ export default function DriverVehicleRoute() {
     setSaveSuccess(true);
   };
 
-  if (vehicle.isLoading || driver.isLoading || config.isLoading) return <Screen style={styles.screen}><ScreenHeader back title={t('driver.vehicle.title')} /><Skeleton height={componentSizes.vehiclePhoto}/><Skeleton height={spacing.x8 * 4}/></Screen>;
-  if (vehicle.isError || driver.isError || config.isError) return <Screen style={styles.screen}><ScreenHeader back title={t('driver.vehicle.title')} /><ErrorState title={t('driver.error')} onRetry={() => { void vehicle.refetch(); void driver.refetch(); void config.refetch(); }} /><OfflineBanner /></Screen>;
+  if (vehicle.isLoading || driver.isLoading || config.isLoading) return <Screen style={styles.screen}><ScreenHeader back fallbackHref="/driver" title={t('driver.vehicle.title')} /><Skeleton height={componentSizes.vehiclePhoto}/><Skeleton height={spacing.x8 * 4}/></Screen>;
+  if (vehicle.isError || driver.isError || config.isError) return <Screen style={styles.screen}><ScreenHeader back fallbackHref="/driver" title={t('driver.vehicle.title')} /><ErrorState title={t('driver.error')} onRetry={() => { void vehicle.refetch(); void driver.refetch(); void config.refetch(); }} /><OfflineBanner /></Screen>;
 
   const status = driver.data?.verification_status ?? 'non_soumis';
   const cancelEdit = () => {
@@ -207,7 +207,7 @@ export default function DriverVehicleRoute() {
   return (
     <Screen style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <ScreenHeader back title={t('driver.vehicle.title')} />
+        <ScreenHeader back fallbackHref="/driver" title={t('driver.vehicle.title')} />
         {saveSuccess ? <Card style={{ backgroundColor: colors.blueTint }}><AppText style={{ color: colors.blue }}>{t('driver.vehicle.savedSuccess')}</AppText><Button variant="secondary" onPress={() => router.canGoBack() ? router.back() : router.replace('/driver')}>{t('driver.vehicle.return')}</Button></Card> : null}
         {errorKey ? <AppText accessibilityRole="alert" style={{ color: colors.error }}>{t(`driver.vehicle.errors.${errorKey}`)}</AppText> : null}
         {vehicle.data && !editing ? <>
