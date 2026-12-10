@@ -500,11 +500,11 @@
     "passengerHistory": "View your past bookings",
     "language": {
       "title": "Language",
-      "description": "The app follows your device language, in English or French.",
+      "description": "The app is currently available in French.",
       "french": "French",
       "english": "English",
       "current": "Current language",
-      "followsDevice": "Automatically follows your device language."
+      "frenchOnly": "French is used in this version."
     },
     "notificationsDescription": "Choose which categories of push alerts you want to receive. In-app notifications remain available in the notification center.",
     "notificationsLocalOnly": "Notification preferences are saved to your account.",

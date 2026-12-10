@@ -1,85 +1,92 @@
 import { describe, expect, it } from 'vitest';
-import { getNavigationTarget } from './navigation-decision';
+import {
+  DRIVER_ALLOWED_ROUTES,
+  getNavigationDecision,
+  stripBasePath,
+  type NavigationDecisionInput,
+} from './navigation-decision';
 
-const base = {
+const base: NavigationDecisionInput = {
+  pathname: '/passenger',
+  basePath: '',
   authenticated: true,
   sessionExpired: false,
-  profileLoaded: true,
-  profile: { is_driver: false, is_passenger: true },
-  roleHydrated: true,
-  activeRole: 'passenger' as const,
-  driverProfileLoaded: true,
-  driverProfile: null,
-  currentSegments: ['auth', 'login'],
+  role: 'passenger',
+  isAdmin: false,
+  isDevelopment: false,
+  loading: {
+    session: false,
+    profile: false,
+    role: false,
+    verification: false,
+  },
+  verificationStatus: null,
+  onboardingFlags: {},
 };
 
-describe('getNavigationTarget', () => {
-  it('waits for auth, profile, role, and driver-profile hydration', () => {
-    expect(getNavigationTarget({ ...base, profileLoaded: false })).toBeNull();
-    expect(getNavigationTarget({ ...base, roleHydrated: false })).toBeNull();
-    expect(getNavigationTarget({
-      ...base,
-      activeRole: 'driver',
-      profile: { is_driver: true, is_passenger: false },
-      driverProfileLoaded: false,
-    })).toBeNull();
+describe('getNavigationDecision', () => {
+  it('does not redirect while session, profile, role, or verification is loading', () => {
+    for (const loadingPart of Object.keys(base.loading) as (keyof NavigationDecisionInput['loading'])[]) {
+      expect(getNavigationDecision({
+        ...base,
+        pathname: '/driver/documents',
+        role: 'driver',
+        loading: { ...base.loading, [loadingPart]: true },
+      })).toEqual({ kind: 'loading' });
+    }
   });
 
-  it('routes passengers home and does not redirect an already-correct passenger route', () => {
-    expect(getNavigationTarget(base)).toBe('/passenger');
-    expect(getNavigationTarget({ ...base, currentSegments: ['passenger'] })).toBeNull();
+  it('allows every driver management route before verification and onboarding are complete', () => {
+    for (const pathname of DRIVER_ALLOWED_ROUTES) {
+      expect(getNavigationDecision({
+        ...base,
+        pathname,
+        role: 'driver',
+        verificationStatus: 'non_soumis',
+        onboardingFlags: { profile: false, vehicle: false, documents: false, services: false },
+      })).toEqual({ kind: 'allow' });
+    }
   });
 
-  it('routes drivers with services home and leaves their home route alone', () => {
-    const driver = {
+  it('strips the GitHub Pages base path before applying the driver route policy', () => {
+    expect(stripBasePath('/mon-combi/driver/documents', '/mon-combi')).toBe('/driver/documents');
+    expect(stripBasePath('/mon-combi/driver/documents')).toBe('/driver/documents');
+    expect(getNavigationDecision({
       ...base,
-      activeRole: 'driver' as const,
-      profile: { is_driver: true, is_passenger: false },
-      driverProfile: { services: ['pro'] },
-    };
-    expect(getNavigationTarget(driver)).toBe('/driver');
-    expect(getNavigationTarget({ ...driver, currentSegments: ['driver'] })).toBeNull();
+      pathname: '/mon-combi/driver/documents',
+      basePath: '/mon-combi',
+      role: 'driver',
+    })).toEqual({ kind: 'allow' });
   });
 
-  it('routes drivers without services home and leaves driver routes alone', () => {
-    const driver = {
-      ...base,
-      activeRole: 'driver' as const,
-      profile: { is_driver: true, is_passenger: false },
-      driverProfile: { services: [] },
-    };
-    expect(getNavigationTarget(driver)).toBe('/driver');
-    expect(getNavigationTarget({ ...driver, currentSegments: ['driver'] })).toBeNull();
-    expect(getNavigationTarget({ ...driver, currentSegments: ['driver', 'services'] })).toBeNull();
+  it('redirects passengers away from driver routes to their own home', () => {
+    for (const pathname of DRIVER_ALLOWED_ROUTES) {
+      expect(getNavigationDecision({ ...base, pathname })).toEqual({
+        kind: 'redirect',
+        target: '/passenger',
+      });
+    }
   });
 
-  it('does not assume an empty service list when the driver profile is missing', () => {
-    expect(getNavigationTarget({
-      ...base,
-      activeRole: 'driver',
-      profile: { is_driver: true, is_passenger: false },
-      driverProfile: null,
-    })).toBe('/driver');
+  it('allows an authenticated passenger on passenger routes', () => {
+    expect(getNavigationDecision(base)).toEqual({ kind: 'allow' });
   });
 
-  it('keeps authenticated users on shared routes', () => {
-    expect(getNavigationTarget({ ...base, currentSegments: ['settings', 'language'] })).toBeNull();
+  it('allows unverified drivers to open shared settings and notification routes', () => {
+    for (const pathname of ['/settings', '/settings/notifications', '/notifications']) {
+      expect(getNavigationDecision({
+        ...base,
+        pathname,
+        role: 'driver',
+        verificationStatus: 'en_verification',
+      })).toEqual({ kind: 'allow' });
+    }
   });
 
-  it('routes unauthenticated users to login after session expiry', () => {
-    expect(getNavigationTarget({
-      ...base,
-      authenticated: false,
-      profile: null,
-      sessionExpired: true,
-      currentSegments: ['passenger'],
-    })).toBe('/auth/login');
-    expect(getNavigationTarget({
-      ...base,
-      authenticated: false,
-      profile: null,
-      sessionExpired: true,
-      currentSegments: ['auth', 'login'],
-    })).toBeNull();
+  it('sends an authenticated user without a selected role to role selection', () => {
+    expect(getNavigationDecision({ ...base, pathname: '/driver', role: null })).toEqual({
+      kind: 'redirect',
+      target: '/role',
+    });
   });
 });

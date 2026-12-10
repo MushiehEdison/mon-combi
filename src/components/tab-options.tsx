@@ -2,7 +2,7 @@ import { Clock, Home, Map as MapIcon, MapPin, Settings, UserRound, Wallet } from
 import type { BottomTabBarProps } from 'expo-router/build/layouts/Tabs';
 import type { LucideIcon } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import Animated, {
@@ -212,11 +212,31 @@ function TabBarVisual({
   const reduceMotion = useReducedMotion();
   const selectedTabIndex = useSharedValue(activeIndex);
   const [containerWidth, setContainerWidth] = useState(0);
-  const [labelWidths, setLabelWidths] = useState<Record<string, number>>({});
+  const [fontRevision, setFontRevision] = useState(0);
+  const [measuredLabels, setMeasuredLabels] = useState<{
+    context: string;
+    widths: Record<string, number>;
+  }>({ context: '', widths: {} });
+  const measurementContext = `${fontScale}:${fontRevision}`;
+  const labelWidths = measuredLabels.context === measurementContext ? measuredLabels.widths : {};
 
   useEffect(() => {
     if (selectedTabIndex.value !== activeIndex) selectedTabIndex.value = activeIndex;
   }, [activeIndex, selectedTabIndex]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined' || !document.fonts) return;
+    let active = true;
+    const remeasure = () => {
+      if (active) setFontRevision((revision) => revision + 1);
+    };
+    document.fonts.addEventListener('loadingdone', remeasure);
+    void document.fonts.ready.then(remeasure);
+    return () => {
+      active = false;
+      document.fonts.removeEventListener('loadingdone', remeasure);
+    };
+  }, []);
 
   const activeItem = items[activeIndex];
   const activeLabelWidth = activeItem ? labelWidths[activeItem.key] ?? 0 : 0;
@@ -246,7 +266,7 @@ function TabBarVisual({
       >
         {items.map((item) => (
           <AppText
-            key={`measure-${item.key}`}
+            key={`measure-${item.key}-${measurementContext}`}
             accessible={false}
             pointerEvents="none"
             variant="label"
@@ -256,9 +276,12 @@ function TabBarVisual({
             maxFontSizeMultiplier={TAB_BAR_SIZING.maxFontScale}
             onLayout={(event) => {
               const width = Math.ceil(event.nativeEvent.layout.width);
-              setLabelWidths((current) => current[item.key] === width
-                ? current
-                : { ...current, [item.key]: width });
+              setMeasuredLabels((current) => {
+                const widths = current.context === measurementContext ? current.widths : {};
+                return widths[item.key] === width
+                  ? current
+                  : { context: measurementContext, widths: { ...widths, [item.key]: width } };
+              });
             }}
             style={[styles.activeLabel, styles.measureLabel]}
           >

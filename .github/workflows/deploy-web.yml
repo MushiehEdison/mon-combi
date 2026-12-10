@@ -58,6 +58,7 @@ jobs:
           printf 'Export base path: %s\n' "${EXPO_BASE_URL:-/}"
           npx expo export --platform web --output-dir dist
           cp dist/index.html dist/404.html
+          test -f dist/404.html
           : > dist/.nojekyll
           npm run check:web-export -- dist "$EXPO_BASE_URL"
           printf 'Static export completed: %s\n' "$(du -sh dist | cut -f1)" >> "$GITHUB_STEP_SUMMARY"

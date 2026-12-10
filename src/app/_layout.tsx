@@ -1,6 +1,7 @@
 import { Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold, Outfit_700Bold, useFonts } from '@expo-google-fonts/outfit';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Href, router, Stack, useRootNavigationState, useRouter, useSegments } from 'expo-router';
+import { Href, router, Stack, usePathname, useRootNavigationState, useRouter } from 'expo-router';
+import Constants from 'expo-constants';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
@@ -11,7 +12,7 @@ import '@/services/live-tracking';
 import { ThemeProvider, useTheme } from '@/theme/provider';
 import { SessionLoadingScreen, SessionProvider, useSession } from '@/providers/SessionProvider';
 import { useActiveRole } from '@/features/auth/active-role';
-import { getNavigationTarget } from '@/features/auth/navigation-decision';
+import { getNavigationDecision, stripBasePath } from '@/features/auth/navigation-decision';
 import { useDriverProfile } from '@/features/driver/data';
 import * as Notifications from 'expo-notifications';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
@@ -35,61 +36,69 @@ if (__DEV__) {
   ]);
 }
 void SplashScreen.preventAutoHideAsync();
-function NavigationGate() {
+function NavigationFrame() {
+  const { colors, resolved } = useTheme();
   const { session, profile, fakeSession, loading, profileLoading, sessionExpired } = useSession();
-  const { activeRole, hydrated } = useActiveRole();
-  const router = useRouter(); const segments = useSegments(); const navigationState = useRootNavigationState();
+  const { activeRole, hydrated: activeRoleHydrated } = useActiveRole();
+  const pathname = usePathname();
+  const navigationState = useRootNavigationState();
+  const navigationRouter = useRouter();
   const driverProfile = useDriverProfile();
   const pendingTarget = useRef<string | null>(null);
+  const rawPathname = Platform.OS === 'web' && typeof window !== 'undefined'
+    ? window.location.pathname
+    : pathname;
+  const configuredBasePath = Constants.expoConfig?.experiments?.baseUrl;
+  const basePath = typeof configuredBasePath === 'string' ? configuredBasePath : '';
+  const normalizedPath = stripBasePath(rawPathname, basePath);
+  const isDriverPath = normalizedPath === '/driver' || normalizedPath.startsWith('/driver/');
+  const role = fakeSession?.role ?? (
+    activeRole === 'driver' && profile?.is_driver
+      ? 'driver'
+      : activeRole === 'passenger' && profile?.is_passenger
+        ? 'passenger'
+        : profile?.is_passenger
+          ? 'passenger'
+          : profile?.is_driver
+            ? 'driver'
+            : null
+  );
+  const decision = getNavigationDecision({
+    pathname: rawPathname,
+    basePath,
+    authenticated: Boolean(fakeSession || session),
+    sessionExpired,
+    role,
+    isAdmin: Boolean(profile?.is_admin),
+    isDevelopment: __DEV__,
+    loading: {
+      session: !fakeSession && loading,
+      profile: !fakeSession && profileLoading,
+      role: !activeRoleHydrated || !navigationState?.key,
+      verification: isDriverPath && role === 'driver' && driverProfile.isLoading,
+    },
+    verificationStatus: driverProfile.data?.verification_status ?? null,
+    onboardingFlags: {
+      profile: Boolean(profile?.full_name?.trim() && profile.phone),
+      services: Boolean(driverProfile.data?.services.length),
+    },
+  });
+  const redirectTarget = decision.kind === 'redirect' ? decision.target : null;
   useEffect(() => {
-    if (loading || profileLoading || !hydrated || !navigationState?.key) return;
-    const group = segments[0];
-    if (String(group) === 'legal') return;
-    if (String(group) === 'admin' && profile?.is_admin) return;
-    if (String(group) === 'dev') {
-      if (__DEV__) return;
-      const target = fakeSession
-        ? fakeSession.role === 'driver' ? '/driver' : '/passenger'
-        : profile
-          ? activeRole === 'driver' && profile.is_driver ? '/driver' : profile.is_passenger ? '/passenger' : '/role'
-          : '/splash';
-      router.replace(target as Href);
-      return;
-    }
-    // DEV-BYPASS: remove before launch
-    if (fakeSession && !['passenger', 'driver', 'search', 'request', 'request-report', 'notifications', 'payment', 'settings'].includes(String(group))) {
-      router.replace(fakeSession.role === 'driver' ? '/driver' : '/passenger');
-      return;
-    }
-    if (fakeSession) return;
-    const target = getNavigationTarget({
-      authenticated: Boolean(session),
-      sessionExpired,
-      profileLoaded: !profileLoading,
-      profile,
-      roleHydrated: hydrated,
-      activeRole,
-      driverProfileLoaded: !driverProfile.isLoading,
-      driverProfile: driverProfile.data ?? null,
-      currentSegments: segments.map(String),
-    });
-    if (!target) {
+    if (!redirectTarget) {
       pendingTarget.current = null;
       return;
     }
-    if (pendingTarget.current === target) return;
-    pendingTarget.current = target;
-    if (session && profile && target !== '/role') {
-      const role = target.startsWith('/driver') ? 'driver' : target.startsWith('/passenger') ? 'passenger' : null;
-      if (role && activeRole !== role) useActiveRole.getState().setActiveRole(role);
+    if (pendingTarget.current === redirectTarget) return;
+    pendingTarget.current = redirectTarget;
+    if (session && profile && (redirectTarget === '/driver' || redirectTarget === '/passenger')) {
+      const targetRole = redirectTarget === '/driver' ? 'driver' : 'passenger';
+      if (activeRole !== targetRole) useActiveRole.getState().setActiveRole(targetRole);
     }
-    router.replace(target as Href);
-  }, [session, profile, fakeSession, loading, profileLoading, hydrated, activeRole, sessionExpired, navigationState?.key, segments, driverProfile.isLoading, driverProfile.data, router]);
-  return null;
-}
-function NavigationFrame() {
-  const { colors, resolved } = useTheme(); const { loading } = useSession(); const activeRoleHydrated = useActiveRole((s) => s.hydrated);
-  useUpdateReloadBlocker('app-navigation-hydration', loading || !activeRoleHydrated);
+    navigationRouter.replace(redirectTarget as Href);
+  }, [activeRole, navigationRouter, profile, redirectTarget, session]);
+
+  useUpdateReloadBlocker('app-navigation-hydration', decision.kind !== 'allow' || loading || profileLoading);
   const network = useNetworkState();
   const offline = network.isConnected === false || network.isInternetReachable === false;
   useEffect(() => { if (Platform.OS !== 'web' || typeof document === 'undefined') return; document.documentElement.style.height='100%'; document.body.style.height='100%'; document.body.style.minHeight='100vh'; document.body.style.margin='0'; document.body.style.backgroundColor=colors.background; }, [colors.background]);
@@ -97,7 +106,7 @@ function NavigationFrame() {
     <StatusBar style={resolved === 'sombre' ? 'light' : 'dark'} />
     <AppUpdateNotices>
       <View style={{ flex: 1, backgroundColor: colors.background }}>
-        {loading || !activeRoleHydrated
+        {decision.kind !== 'allow'
           ? <View style={{ flex: 1, backgroundColor: colors.background }}>{offline ? <OfflineBanner /> : null}<SessionLoadingScreen /></View>
           : <View style={{ flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: colors.background }}>{offline ? <OfflineBanner /> : null}<DevBypassBadge /><View style={{ flex: 1 }}><Stack screenOptions={{ headerShown: false, animation: 'slide_from_right', animationDuration: 280 }} /></View></View>}
       </View>
@@ -120,5 +129,5 @@ export default function RootLayout() {
   }, []);
   useEffect(() => { if (fontsLoaded && hydrated) void SplashScreen.hideAsync(); }, [fontsLoaded, hydrated]);
   if (!fontsLoaded) return null;
-  return <GestureHandlerRootView style={{ flex:1 }}><ThemeProvider><AppErrorBoundary><QueryClientProvider client={queryClient}><SessionProvider><NavigationGate /><NavigationFrame /></SessionProvider></QueryClientProvider></AppErrorBoundary></ThemeProvider></GestureHandlerRootView>;
+  return <GestureHandlerRootView style={{ flex:1 }}><ThemeProvider><AppErrorBoundary><QueryClientProvider client={queryClient}><SessionProvider><NavigationFrame /></SessionProvider></QueryClientProvider></AppErrorBoundary></ThemeProvider></GestureHandlerRootView>;
 }

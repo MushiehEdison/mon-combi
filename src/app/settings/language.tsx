@@ -7,9 +7,8 @@ import { componentSizes, lineWidth, radius, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/provider';
 
 export default function LanguageSettingsRoute() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { colors } = useTheme();
-  const language = i18n.resolvedLanguage === 'en' ? 'english' : 'french';
   return (
     <Screen style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
@@ -18,8 +17,8 @@ export default function LanguageSettingsRoute() {
         <Card style={[styles.language, { borderColor: colors.orange, borderWidth: lineWidth.standard }]}>
           <View style={[styles.icon, { backgroundColor: colors.orangeTint }]}><Languages size={componentSizes.settingsGlyph} color={colors.orangeText} /></View>
           <View style={{ flex: 1 }}>
-            <AppText variant="label">{t(`settings.language.${language}`)}</AppText>
-            <AppText variant="caption" style={{ color: colors.textMuted }}>{t('settings.language.followsDevice')}</AppText>
+            <AppText variant="label">{t('settings.language.french')}</AppText>
+            <AppText variant="caption" style={{ color: colors.textMuted }}>{t('settings.language.frenchOnly')}</AppText>
           </View>
           <Check size={componentSizes.settingsGlyph} color={colors.orangeText} />
         </Card>

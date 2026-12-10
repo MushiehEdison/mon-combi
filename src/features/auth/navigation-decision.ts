@@ -1,83 +1,157 @@
-type NavigationProfile = {
-  is_driver: boolean;
-  is_passenger: boolean;
-};
+export type AppRole = 'driver' | 'passenger';
+export type VerificationStatus =
+  | 'non_soumis'
+  | 'en_verification'
+  | 'valide'
+  | 'refuse'
+  | null;
 
-type DriverProfile = {
-  services: readonly string[];
-};
+export const DRIVER_ALLOWED_ROUTES = [
+  '/driver',
+  '/driver/documents',
+  '/driver/history',
+  '/driver/map',
+  '/driver/payments',
+  '/driver/profile',
+  '/driver/services',
+  '/driver/vehicle',
+  '/driver/verification',
+] as const;
 
-type NavigationDecisionInput = {
-  authenticated: boolean;
-  sessionExpired: boolean;
-  profileLoaded: boolean;
-  profile: NavigationProfile | null;
-  roleHydrated: boolean;
-  activeRole: 'driver' | 'passenger' | null;
-  driverProfileLoaded: boolean;
-  driverProfile: DriverProfile | null;
-  currentSegments: readonly string[];
-};
+const SHARED_ROUTES = [
+  '/notifications',
+  '/payment',
+  '/request',
+  '/request-report',
+  '/search',
+  '/settings',
+] as const;
 
-const SHARED_ROUTES = new Set([
-  'search',
+const PUBLIC_ROUTES = ['/auth', '/intro-1', '/intro-2', '/role', '/splash'] as const;
+const driverRoutes = new Set<string>(DRIVER_ALLOWED_ROUTES);
+const APP_ROUTE_ROOTS = new Set([
+  'admin',
+  'auth',
+  'dev',
+  'driver',
+  'intro-1',
+  'intro-2',
+  'legal',
+  'notifications',
+  'passenger',
+  'payment',
   'request',
   'request-report',
-  'notifications',
-  'payment',
+  'role',
+  'search',
   'settings',
+  'splash',
 ]);
 
-const INTRO_ROUTES = new Set(['role', '(intro)', 'splash', 'intro-1', 'intro-2']);
+export type NavigationDecision =
+  | { kind: 'loading' }
+  | { kind: 'allow' }
+  | { kind: 'redirect'; target: string };
 
-export function getNavigationTarget({
-  authenticated,
-  sessionExpired,
-  profileLoaded,
-  profile,
-  roleHydrated,
-  activeRole,
-  driverProfileLoaded,
-  driverProfile,
-  currentSegments,
-}: NavigationDecisionInput): string | null {
-  if (!profileLoaded || !roleHydrated) return null;
+export type NavigationDecisionInput = {
+  pathname: string;
+  basePath?: string;
+  authenticated: boolean;
+  sessionExpired: boolean;
+  role: AppRole | null;
+  isAdmin: boolean;
+  isDevelopment: boolean;
+  loading: {
+    session: boolean;
+    profile: boolean;
+    role: boolean;
+    verification: boolean;
+  };
+  verificationStatus: VerificationStatus;
+  onboardingFlags: Record<string, boolean>;
+};
 
-  const [group] = currentSegments;
-  if (group === 'legal' || SHARED_ROUTES.has(group ?? '')) return null;
-
-  if (!authenticated) {
-    const target = sessionExpired
-      ? '/auth/login'
-      : group && (group === 'auth' || INTRO_ROUTES.has(group))
-        ? null
-        : '/splash';
-    return target === currentSegmentsToPath(currentSegments) ? null : target;
-  }
-
-  if (!profile) return null;
-
-  const role = activeRole === 'driver' && profile.is_driver
-    ? 'driver'
-    : activeRole === 'passenger' && profile.is_passenger
-      ? 'passenger'
-      : profile.is_passenger
-        ? 'passenger'
-        : profile.is_driver
-          ? 'driver'
-          : null;
-
-  if (!role) {
-    const target = group === 'role' ? null : '/role';
-    return target === currentSegmentsToPath(currentSegments) ? null : target;
-  }
-
-  if (role === 'driver' && !driverProfileLoaded) return null;
-
-  const target = group === role ? null : `/${role}`;
-  return target === currentSegmentsToPath(currentSegments) ? null : target;
+function normalizedPath(value: string): string {
+  const withoutQuery = value.split(/[?#]/, 1)[0] || '/';
+  const withLeadingSlash = withoutQuery.startsWith('/') ? withoutQuery : `/${withoutQuery}`;
+  return withLeadingSlash.replace(/\/+$/, '') || '/';
 }
 
-function currentSegmentsToPath(segments: readonly string[]): string | null {
-  return segments.length ? `/${segments.join('/')}` : null;
+export function stripBasePath(pathname: string, basePath = ''): string {
+  const path = normalizedPath(pathname);
+  const base = normalizedPath(basePath);
+  if (base !== '/' && (path === base || path.startsWith(`${base}/`))) {
+    return path.slice(base.length) || '/';
+  }
+  const [first, second, ...rest] = path.slice(1).split('/');
+  if (first && second && !APP_ROUTE_ROOTS.has(first) && APP_ROUTE_ROOTS.has(second)) {
+    return `/${[second, ...rest].join('/')}`;
+  }
+  return path;
+}
+
+function isWithin(pathname: string, route: string): boolean {
+  return pathname === route || pathname.startsWith(`${route}/`);
+}
+
+function homeFor(role: AppRole): string {
+  return role === 'driver' ? '/driver' : '/passenger';
+}
+
+function isAllowedDriverRoute(pathname: string): boolean {
+  return driverRoutes.has(pathname) || /^\/driver\/trip\/[^/]+$/.test(pathname);
+}
+
+function isSharedRoute(pathname: string): boolean {
+  return SHARED_ROUTES.some((route) => isWithin(pathname, route));
+}
+
+function isPublicRoute(pathname: string): boolean {
+  return PUBLIC_ROUTES.some((route) => isWithin(pathname, route));
+}
+
+export function getNavigationDecision(input: NavigationDecisionInput): NavigationDecision {
+  if (Object.values(input.loading).some(Boolean)) return { kind: 'loading' };
+
+  const pathname = stripBasePath(input.pathname, input.basePath);
+  if (isWithin(pathname, '/legal') || isSharedRoute(pathname)) return { kind: 'allow' };
+  if (input.isDevelopment && isWithin(pathname, '/dev')) return { kind: 'allow' };
+  if (input.isAdmin && isWithin(pathname, '/admin')) return { kind: 'allow' };
+
+  if (!input.authenticated) {
+    if (input.sessionExpired) {
+      return pathname === '/auth/login'
+        ? { kind: 'allow' }
+        : { kind: 'redirect', target: '/auth/login' };
+    }
+    return isPublicRoute(pathname)
+      ? { kind: 'allow' }
+      : { kind: 'redirect', target: '/splash' };
+  }
+
+  if (!input.role) {
+    return pathname === '/role'
+      ? { kind: 'allow' }
+      : { kind: 'redirect', target: '/role' };
+  }
+
+  if (pathname === '/role' || isWithin(pathname, '/auth')) {
+    return { kind: 'redirect', target: homeFor(input.role) };
+  }
+
+  if (isWithin(pathname, '/driver')) {
+    if (input.role !== 'driver') return { kind: 'redirect', target: homeFor(input.role) };
+
+    // Verification and onboarding readiness gate online/publish actions, not driver pages.
+    if (!isAllowedDriverRoute(pathname)) return { kind: 'redirect', target: '/driver' };
+    return { kind: 'allow' };
+  }
+
+  if (isWithin(pathname, '/passenger')) {
+    return input.role === 'passenger'
+      ? { kind: 'allow' }
+      : { kind: 'redirect', target: homeFor(input.role) };
+  }
+
+  return { kind: 'redirect', target: homeFor(input.role) };
 }

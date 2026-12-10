@@ -496,11 +496,11 @@
     "passengerHistory": "Consulter vos réservations passées",
     "language": {
       "title": "Langue",
-      "description": "L’application suit la langue de votre appareil, en français ou en anglais.",
+      "description": "L’application est actuellement disponible en français.",
       "french": "Français",
       "english": "Anglais",
       "current": "Langue actuelle",
-      "followsDevice": "Suit automatiquement la langue de votre appareil."
+      "frenchOnly": "Le français est utilisé dans cette version."
     },
     "notificationsDescription": "Choisissez les catégories de notifications push que vous souhaitez recevoir. Les notifications dans l’application restent visibles dans le centre.",
     "notificationsLocalOnly": "Les préférences de notification sont enregistrées sur votre compte.",

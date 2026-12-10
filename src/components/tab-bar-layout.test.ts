@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { calculateTabBarLayout } from './tab-bar-layout';
 
-const widths = [320, 360, 390, 430] as const;
+const widths = [320, 360, 390, 430, 480] as const;
 const tabBars = [
   { name: 'passenger', count: 4, longestLabelWidth: 96 },
   { name: 'driver', count: 5, longestLabelWidth: 72 },
