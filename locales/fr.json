@@ -1,6 +1,8 @@
 {
-  "NSLocationWhenInUseUsageDescription": "Votre position est partagée avec les passagers uniquement pendant un trajet actif.",
-  "NSLocationAlwaysAndWhenInUseUsageDescription": "Votre position reste partagée avec les passagers uniquement pendant un trajet actif, même lorsque l’application est en arrière-plan.",
-  "NSPhotoLibraryUsageDescription": "Autoriser Mon Combi à sélectionner vos photos pour le véhicule et la vérification du profil.",
-  "NSCameraUsageDescription": "Autoriser Mon Combi à photographier les documents nécessaires à la vérification et à scanner le code d’embarquement du passager."
+  "ios": {
+    "NSLocationWhenInUseUsageDescription": "Votre position est partagée avec les passagers uniquement pendant un trajet actif.",
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "Votre position reste partagée avec les passagers uniquement pendant un trajet actif, même lorsque l’application est en arrière-plan.",
+    "NSPhotoLibraryUsageDescription": "Autoriser Mon Combi à sélectionner vos photos pour le véhicule et la vérification du profil.",
+    "NSCameraUsageDescription": "Autoriser Mon Combi à photographier les documents nécessaires à la vérification et à scanner le code d’embarquement du passager."
+  }
 }
