@@ -1,28 +1,47 @@
 import { describe, expect, it } from 'vitest';
 import { calculateTabBarLayout } from './tab-bar-layout';
 
+const widths = [320, 360, 390, 430] as const;
+const tabBars = [
+  { name: 'passenger', count: 4, longestLabelWidth: 96 },
+  { name: 'driver', count: 5, longestLabelWidth: 72 },
+] as const;
+
 describe('calculateTabBarLayout', () => {
-  it('fits a long driver label at 320px phone width', () => {
-    const layout = calculateTabBarLayout(296, 5, 80);
+  for (const width of widths) {
+    for (const tabBar of tabBars) {
+      it(`fits the ${tabBar.name} bar at ${width}px`, () => {
+        const layout = calculateTabBarLayout(
+          width,
+          tabBar.count,
+          tabBar.longestLabelWidth,
+          1.15,
+        );
 
-    expect(layout.inactiveSize).toBe(38);
-    expect(layout.labelScale).toBeGreaterThanOrEqual(0.85);
-    expect(80 * layout.labelScale).toBeLessThanOrEqual(layout.maxLabelWidth);
-    expect(layout.activeWidth + 4 * (layout.inactiveSize + layout.rowGap)).toBe(284);
-  });
+        expect(layout.barInnerWidth).toBe(width - 40);
+        expect(layout.fits).toBe(true);
+        expect(layout.textWidth).toBeLessThanOrEqual(layout.availableTextWidth);
+        expect(layout.pillWidth).toBeCloseTo(54 + layout.textWidth);
+        const expectedCircleSize = Math.min(
+          44,
+          Math.max(
+            36,
+            (layout.barInnerWidth - layout.pillWidth - (tabBar.count - 1) * 6)
+              / (tabBar.count - 1),
+          ),
+        );
+        expect(layout.circleSize).toBeCloseTo(expectedCircleSize);
+        expect(layout.circleSize).toBeGreaterThanOrEqual(36);
+        expect(layout.circleSize).toBeLessThanOrEqual(44);
+      });
+    }
+  }
 
-  it('keeps passenger labels at full size on 320px screens', () => {
-    const layout = calculateTabBarLayout(296, 4, 60);
+  it('keeps the longest driver label at or above 12px at the narrowest width', () => {
+    const layout = calculateTabBarLayout(320, 5, 72, 1.15);
 
-    expect(layout.labelScale).toBe(1);
-    expect(60).toBeLessThanOrEqual(layout.maxLabelWidth);
-  });
-
-  it('provides extra label room on wider phones', () => {
-    const layout = calculateTabBarLayout(406, 5, 80);
-
-    expect(layout.inactiveSize).toBe(44);
-    expect(layout.labelScale).toBe(1);
-    expect(80).toBeLessThanOrEqual(layout.maxLabelWidth);
+    expect(13 * layout.textScale * 1.15).toBeGreaterThanOrEqual(12);
+    expect(layout.fits).toBe(true);
+    expect(layout.circleSize).toBeGreaterThanOrEqual(36);
   });
 });

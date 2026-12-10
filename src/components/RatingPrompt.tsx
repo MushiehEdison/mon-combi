@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Star } from 'lucide-react-native';
@@ -32,19 +32,19 @@ const maxCommentLength = 500;
 export function RatingPrompt({ requestId }: { requestId?: string }) {
   const { t } = useTranslation();
   const { user, fakeSession } = useSession();
+  const actorId = user?.id ?? fakeSession?.profile?.id;
   const { colors } = useTheme();
   const client = useQueryClient();
   const [stars, setStars] = useState(0);
   const [tags, setTags] = useState<RatingTag[]>([]);
   const [comment, setComment] = useState('');
-  const [hidden, setHidden] = useState(false);
+  const [hiddenForKey, setHiddenForKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [laterError, setLaterError] = useState(false);
-  const queryKey = useMemo(
-    () => requestId ? ['rating-for-request', user?.id ?? fakeSession?.profile.id, requestId] : ['rating-targets', user?.id ?? fakeSession?.profile.id],
-    [requestId, user?.id, fakeSession?.profile.id],
-  );
+  const queryKey = requestId
+    ? ['rating-for-request', actorId, requestId]
+    : ['rating-targets', actorId];
   const targetQuery = useQuery({
     queryKey,
     enabled: Boolean(fakeSession || (user && supabase)),
@@ -84,23 +84,27 @@ export function RatingPrompt({ requestId }: { requestId?: string }) {
     },
   });
   const target = targetQuery.data;
+  const laterStorageKey = !requestId && actorId && target?.request_id
+    ? `mon-combi.rating-later.${actorId}.${target.request_id}`
+    : null;
 
   useEffect(() => {
     let active = true;
-    if (requestId || !target?.request_id || !user?.id) {
-      setHidden(false);
-      return;
-    }
-    void AsyncStorage.getItem(`mon-combi.rating-later.${user.id}.${target.request_id}`)
-      .then(value => { if (active) setHidden(value === 'true'); })
+    if (!laterStorageKey) return;
+    void AsyncStorage.getItem(laterStorageKey)
+      .then(value => { if (active && value === 'true') setHiddenForKey(laterStorageKey); })
       .catch(readError => console.error('Impossible de lire le rappel d’évaluation.', readError));
     return () => { active = false; };
-  }, [requestId, target?.request_id, user?.id]);
+  }, [laterStorageKey]);
+
+  const hidden = Boolean(laterStorageKey && hiddenForKey === laterStorageKey);
 
   const later = async () => {
     try {
-      if (user && target) await AsyncStorage.setItem(`mon-combi.rating-later.${user.id}.${target.request_id}`, 'true');
-      setHidden(true);
+      if (laterStorageKey) {
+        await AsyncStorage.setItem(laterStorageKey, 'true');
+        setHiddenForKey(laterStorageKey);
+      }
     } catch (saveError) {
       console.error('Impossible de différer le rappel d’évaluation.', saveError);
       setLaterError(true);
@@ -132,7 +136,7 @@ export function RatingPrompt({ requestId }: { requestId?: string }) {
       } : current);
       await Promise.all([
         client.invalidateQueries({ queryKey: ['rating-targets'] }),
-        client.invalidateQueries({ queryKey: ['rating-for-request', user?.id ?? fakeSession?.profile.id, target.request_id] }),
+        client.invalidateQueries({ queryKey: ['rating-for-request', actorId, target.request_id] }),
         client.invalidateQueries({ queryKey: ['driver-reviews'] }),
         client.invalidateQueries({ queryKey: ['driver-profile'] }),
         client.invalidateQueries({ queryKey: ['passenger-history'] }),

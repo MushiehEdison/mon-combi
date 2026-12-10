@@ -1,0 +1,15 @@
+Resources:
+resource 0x7f120074 string/app_name
+      () "Mon Combi"
+resource 0x7f120075 string/expo_updates_check_on_launch
+      () "ON_LOAD"
+resource 0x7f120077 string/expo_runtime_version
+      () "1.0.1"
+resource 0x7f120078 string/expo_update_url
+      () "https://u.expo.dev/91b12f4a-6342-4dfe-9f53-ba87c251700e"
+resource 0x7f120079 string/expo_updates_code_signing_certificate
+      () ""
+resource 0x7f12007a string/expo_updates_code_signing_metadata
+      () ""
+resource 0x7f12007b string/app_name_alt
+      () "Mon Combi"

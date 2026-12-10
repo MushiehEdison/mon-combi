@@ -8,6 +8,7 @@ import {
 
 const manifestDump = fs.readFileSync(new URL('./fixtures/android-manifest.txt', import.meta.url), 'utf8');
 const resourcesDump = fs.readFileSync(new URL('./fixtures/android-resources.txt', import.meta.url), 'utf8');
+const runtimeResourceDump = fs.readFileSync(new URL('./fixtures/android-runtime-resource.txt', import.meta.url), 'utf8');
 
 describe('Android manifest and resource parsing', () => {
   it('resolves Expo runtime version resources and reads update metadata', () => {
@@ -31,6 +32,14 @@ describe('Android manifest and resource parsing', () => {
     (string8) "1.0.1"`;
 
     expect(resolveStringResource('@0x7f120077', localizedResources)).toBe('1.0.1');
+  });
+
+  it('resolves the runtime string by its exact id from the aapt2 dump format', () => {
+    expect(resolveStringResource('@0x7F120077', runtimeResourceDump)).toBe('1.0.1');
+  });
+
+  it('returns no value when the exact runtime resource id is missing', () => {
+    expect(resolveStringResource('@0x7f12007c', runtimeResourceDump)).toBe('');
   });
 
   it('resolves a resource by its string name and parses apkanalyzer output', () => {

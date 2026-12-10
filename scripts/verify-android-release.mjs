@@ -264,14 +264,36 @@ function runResourceCommand(tool, args, label) {
   return result;
 }
 
-if (runtimeIsResource) {
+const otherReferencedMetadata = referencedMetadata.filter((name) => name !== runtimeMetadataName);
+if (runtimeIsResource || otherReferencedMetadata.length) {
+  const aapt2Args = ['dump', 'resources', apkPath];
+  const aapt2Resources = runResourceCommand(aapt2, aapt2Args, 'aapt2 resource dump');
+  if (aapt2Resources.status === 0) resourceDumps.push(aapt2Resources.stdout);
+  else reportToolFailure('aapt2 resource dump', aapt2Resources);
+
+  const canResolveFromDump = (dump) => (
+    (runtimeIsResource && resolveStringResource(runtimeResourceReference, dump))
+    || otherReferencedMetadata.some((name) => resolveStringResource(manifestMetadata.get(name) ?? '', dump))
+  );
+  if (!resourceDumps.some(canResolveFromDump)) {
+    const aaptArgs = ['dump', 'resources', apkPath];
+    const aaptResources = runResourceCommand(aapt, aaptArgs, 'aapt resource dump');
+    if (aaptResources.status === 0) resourceDumps.push(aaptResources.stdout);
+    else reportToolFailure('aapt resource dump', aaptResources);
+  }
+}
+
+if (runtimeIsResource && !resourceDumps.some((dump) => resolveStringResource(runtimeResourceReference, dump))) {
   const analyzerArgs = [
     'resources',
     'value',
     '--config',
     'default',
+    '--name',
+    'expo_runtime_version',
+    '--type',
+    'string',
     apkPath,
-    'string/expo_runtime_version',
   ];
   if (apkanalyzer) {
     const result = runResourceCommand(apkanalyzer, analyzerArgs, 'apkanalyzer resource value');
@@ -285,28 +307,6 @@ if (runtimeIsResource) {
   }
 }
 
-const otherReferencedMetadata = referencedMetadata.filter((name) => name !== runtimeMetadataName);
-if ((runtimeIsResource && !apkanalyzerRuntimeVersion) || otherReferencedMetadata.length) {
-  const aapt2Args = ['dump', 'resources', apkPath];
-  const aapt2Resources = runResourceCommand(aapt2, aapt2Args, 'aapt2 resource dump');
-  if (aapt2Resources.status === 0) resourceDumps.push(aapt2Resources.stdout);
-  else reportToolFailure('aapt2 resource dump', aapt2Resources);
-
-  const canResolveFromDump = (dump) => (
-    (runtimeIsResource && (
-      resolveStringResource(runtimeResourceReference, dump)
-      || resolveStringResource('string/expo_runtime_version', dump)
-    ))
-    || otherReferencedMetadata.some((name) => resolveStringResource(manifestMetadata.get(name) ?? '', dump))
-  );
-  if (!resourceDumps.some(canResolveFromDump)) {
-    const aaptArgs = ['dump', 'resources', apkPath];
-    const aaptResources = runResourceCommand(aapt, aaptArgs, 'aapt resource dump');
-    if (aaptResources.status === 0) resourceDumps.push(aaptResources.stdout);
-    else reportToolFailure('aapt resource dump', aaptResources);
-  }
-}
-
 function readMetadataValue(name) {
   const value = manifestMetadata.get(name) ?? '';
   if (!value) return '';
@@ -315,10 +315,6 @@ function readMetadataValue(name) {
   for (const resourcesDump of resourceDumps) {
     const resolved = resolveStringResource(value, resourcesDump);
     if (resolved) return resolved;
-    if (name === runtimeMetadataName) {
-      const byName = resolveStringResource('string/expo_runtime_version', resourcesDump);
-      if (byName) return byName;
-    }
   }
   return '';
 }
@@ -335,7 +331,8 @@ if (!runtimeMetadataPresent && manifestDumpSucceeded) {
 } else if (!runtimeMetadataPresent) {
   runtimeDetails = `Unable to read the compiled AndroidManifest.xml; ${manifestErrors.join('; ') || 'all manifest dump tools failed'}`;
 } else if (!embeddedRuntimeVersion) {
-  runtimeDetails = `${runtimeMetadataName} meta-data is present, but its value could not be read`;
+  runtimeDetails = `${runtimeMetadataName} meta-data points to ${runtimeResourceReference || 'an unresolved value'}, `
+    + 'but its resource value could not be read';
 } else {
   runtimeDetails = `actual=${embeddedRuntimeVersion}; expected=${expectedVersion || '<unavailable>'}`;
 }

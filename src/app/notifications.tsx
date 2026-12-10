@@ -12,6 +12,28 @@ import { useTheme } from '@/theme/provider';
 import { spacing } from '@/theme/tokens';
 
 const routes = ['/passenger/point', '/passenger/destinations', '/driver', '/driver/map', '/driver/verification', '/driver/services', '/driver/history'] as const;
+const notificationEvents = [
+  'request_accepted',
+  'request_declined',
+  'request_cancelled',
+  'nearby_request',
+  'payment_reminder',
+  'payment_expired',
+  'payment_confirmed',
+  'passenger_payment_confirmed',
+  'boarding_code_ready',
+  'trip_started',
+  'trip_departure_reminder',
+  'trip_completed',
+  'trip_cancelled_minimum',
+  'trip_cancelled',
+  'driver_arrived',
+  'verification_valide',
+  'verification_refuse',
+  'service_change_decision',
+  'new_review',
+] as const;
+type NotificationEvent = (typeof notificationEvents)[number];
 
 function isNotificationRoute(route: string): boolean {
   return (routes as readonly string[]).includes(route)
@@ -102,11 +124,15 @@ export default function NotificationsRoute() {
 
 function notificationText(t: TFunction, item: AppNotification, part: 'title' | 'body'): string {
   const event = item.data.event;
-  if (typeof event !== 'string') return item[part];
+  if (!isNotificationEvent(event)) return item[part];
   const fallback = item[part];
   const key = `notifications.events.${event}.${part}`;
   const reason = typeof item.data.reason === 'string' ? item.data.reason : '';
   return t(key, { defaultValue: fallback, reason });
+}
+
+function isNotificationEvent(value: unknown): value is NotificationEvent {
+  return typeof value === 'string' && (notificationEvents as readonly string[]).includes(value);
 }
 
 const styles = StyleSheet.create({

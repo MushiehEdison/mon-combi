@@ -201,7 +201,7 @@ export default function DriverServicesRoute() {
                 <Chip selected={isSelected} onPress={() => setSelection(service)}>{t(isSelected ? 'driver.services.selected' : 'driver.services.choose')}</Chip>
               </View>
               {service === 'pro' ? <AppText variant="label">{t('driver.services.proPrice', { price: formatMoney(proPrice) })}</AppText> : null}
-              {service === 'pro' ? <Controller control={control} name="pro.seats" render={({ field }) => (
+              {service === 'pro' ? <Controller control={control} name={'pro.seats'} render={({ field }) => (
                 <TextField label={t('driver.services.seats')} value={field.value} onChangeText={(value) => field.onChange(value.replace(/\D/g, ''))} onBlur={field.onBlur} keyboardType="number-pad" error={errors.pro?.seats?.message ? t(`driver.services.errors.${errors.pro.seats.message}`) : undefined} />
               )} /> : null}
               {service === 'partage' ? <>

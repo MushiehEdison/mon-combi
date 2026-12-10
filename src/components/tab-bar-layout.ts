@@ -1,46 +1,78 @@
-const CAPSULE_PADDING = 6;
-const ICON_SIZE = 22;
-const MIN_LABEL_SCALE = 0.85;
+export const TAB_BAR_SIZING = {
+  sideMargin: 12,
+  horizontalPadding: 8,
+  itemGap: 6,
+  activeIconSize: 20,
+  inactiveIconSize: 22,
+  activeLabelGap: 6,
+  activeHorizontalPadding: 14,
+  minCircleSize: 36,
+  maxCircleSize: 44,
+  baseLabelSize: 13,
+  minLabelSize: 12,
+  maxFontScale: 1.15,
+  itemHeight: 44,
+  barHeight: 60,
+} as const;
 
 export type TabBarLayout = {
-  inactiveSize: number;
-  rowGap: number;
-  horizontalPadding: number;
-  iconLabelGap: number;
-  activeWidth: number;
-  maxLabelWidth: number;
-  labelScale: number;
+  barInnerWidth: number;
+  circleSize: number;
+  pillWidth: number;
+  textWidth: number;
+  textScale: number;
+  availableTextWidth: number;
+  fits: boolean;
 };
 
 export function calculateTabBarLayout(
-  rowWidth: number,
-  itemCount: number,
-  activeLabelWidth: number,
+  containerWidth: number,
+  tabCount: number,
+  measuredLabelWidth: number,
+  fontScale = 1,
 ): TabBarLayout {
-  const inactiveSize = rowWidth < 360 ? 38 : rowWidth < 400 ? 40 : 44;
-  const rowGap = rowWidth < 360 ? 4 : rowWidth < 400 ? 6 : 8;
-  const horizontalPadding = inactiveSize === 38 ? 8 : inactiveSize === 40 ? 9 : 10;
-  const iconLabelGap = inactiveSize < 44 ? 6 : 8;
-  const availableWidth = Math.max(0, rowWidth - CAPSULE_PADDING * 2);
-  const activeWidth = Math.max(
-    inactiveSize,
-    availableWidth - Math.max(0, itemCount - 1) * (inactiveSize + rowGap),
-  );
-  const maxLabelWidth = Math.max(
+  const inactiveCount = Math.max(0, tabCount - 1);
+  const barInnerWidth = Math.max(
     0,
-    activeWidth - horizontalPadding * 2 - ICON_SIZE - iconLabelGap,
+    containerWidth - TAB_BAR_SIZING.sideMargin * 2 - TAB_BAR_SIZING.horizontalPadding * 2,
   );
-  const labelScale = activeLabelWidth > maxLabelWidth && activeLabelWidth > 0
-    ? Math.max(MIN_LABEL_SCALE, maxLabelWidth / activeLabelWidth)
-    : 1;
+  const gaps = Math.max(0, tabCount - 1) * TAB_BAR_SIZING.itemGap;
+  const fixedPillWidth =
+    TAB_BAR_SIZING.activeIconSize
+      + TAB_BAR_SIZING.activeLabelGap
+      + TAB_BAR_SIZING.activeHorizontalPadding * 2;
+  const availableTextWidth = Math.max(
+    0,
+    barInnerWidth - gaps - inactiveCount * TAB_BAR_SIZING.minCircleSize - fixedPillWidth,
+  );
+  const cappedFontScale = Math.min(Math.max(fontScale, 1), TAB_BAR_SIZING.maxFontScale);
+  const minimumTextScale = TAB_BAR_SIZING.minLabelSize
+    / (TAB_BAR_SIZING.baseLabelSize * cappedFontScale);
+  const requiredTextScale =
+    measuredLabelWidth > 0
+      ? Math.min(1, availableTextWidth / measuredLabelWidth)
+      : 1;
+  const textScale = Math.max(minimumTextScale, requiredTextScale);
+  const textWidth = measuredLabelWidth * textScale;
+  const pillWidth = fixedPillWidth + textWidth;
+  const circleSize =
+    inactiveCount > 0
+      ? Math.min(
+          TAB_BAR_SIZING.maxCircleSize,
+          Math.max(
+            TAB_BAR_SIZING.minCircleSize,
+            (barInnerWidth - pillWidth - gaps) / inactiveCount,
+          ),
+        )
+      : TAB_BAR_SIZING.maxCircleSize;
 
   return {
-    inactiveSize,
-    rowGap,
-    horizontalPadding,
-    iconLabelGap,
-    activeWidth,
-    maxLabelWidth,
-    labelScale,
+    barInnerWidth,
+    circleSize,
+    pillWidth,
+    textWidth,
+    textScale,
+    availableTextWidth,
+    fits: textWidth <= availableTextWidth + 0.001,
   };
 }

@@ -34,7 +34,7 @@ npm test
 
 ## Vérifier avant de pousser
 
-Lancer `npm run ci:check` pour vérifier la syntaxe et les clés dupliquées des workflows GitHub Actions, tester les parseurs CI et le contrôle de chemins web, puis exécuter le contrôle TypeScript, les clés i18n et la hausse de version requise par les changements natifs. `npm run ci:lint` permet de vérifier uniquement les workflows.
+Lancer `npm run lint` avant de pousser pour détecter les erreurs de code localement. `npm run ci:check` exécute aussi ce lint, puis vérifie la syntaxe et les clés dupliquées des workflows GitHub Actions, les parseurs CI, le contrôle de chemins web, TypeScript, les clés i18n et la hausse de version requise par les changements natifs. `npm run ci:lint` permet de vérifier uniquement les workflows.
 
 Après un export web local, vérifier que les liens de scripts, styles, polices et images utilisent le préfixe du site :
 

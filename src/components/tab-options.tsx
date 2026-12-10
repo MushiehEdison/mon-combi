@@ -2,7 +2,7 @@ import { Clock, Home, Map as MapIcon, MapPin, Settings, UserRound, Wallet } from
 import type { BottomTabBarProps } from 'expo-router/build/layouts/Tabs';
 import type { LucideIcon } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import Animated, {
@@ -10,14 +10,13 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withDelay,
   withTiming,
 } from 'react-native-reanimated';
 import { AppText } from '@/components/base';
 import { ICON_STROKE } from '@/components/ui-kit';
+import { calculateTabBarLayout, TAB_BAR_SIZING } from '@/components/tab-bar-layout';
 import { useTheme } from '@/theme/provider';
 import { darkColors, lightColors, radius, spacing, type ThemeColors } from '@/theme/tokens';
-import { calculateTabBarLayout } from '@/components/tab-bar-layout';
 
 type ThemeVariant = 'clair' | 'sombre';
 type TabBarItem = { key: string; label: string; accessibilityLabel: string; Icon: LucideIcon };
@@ -30,9 +29,8 @@ type TabBarVisualProps = {
   colors?: ThemeColors;
 };
 
-const CAPSULE_PADDING = 6;
-const TAB_SWITCH_TIMING = { duration: 240, easing: Easing.out(Easing.cubic) };
-const LABEL_FADE_TIMING = { duration: 160, easing: Easing.inOut(Easing.quad) };
+const TAB_SWITCH_TIMING = { duration: 180, easing: Easing.out(Easing.cubic) };
+const LABEL_FADE_TIMING = { duration: 120, easing: Easing.out(Easing.quad) };
 const TAB_KEYS: Record<string, string> = {
   index: 'home',
   point: 'point',
@@ -57,13 +55,11 @@ function tabAccessibilityLabel(key: string, t: (key: string) => string): string 
 function TabBarItemView({
   item,
   expanded,
-  maxLabelWidth,
-  maxActiveWidth,
-  inactiveSize,
-  horizontalPadding,
-  iconLabelGap,
-  labelScale,
-  labelWidth,
+  pillWidth,
+  circleSize,
+  textWidth,
+  textScale,
+  labelMeasured,
   colors,
   reduceMotion,
   selectedIndex,
@@ -72,13 +68,11 @@ function TabBarItemView({
 }: {
   item: TabBarItem;
   expanded: boolean;
-  maxLabelWidth: number;
-  maxActiveWidth: number;
-  inactiveSize: number;
-  horizontalPadding: number;
-  iconLabelGap: number;
-  labelScale: number;
-  labelWidth: number;
+  pillWidth: number;
+  circleSize: number;
+  textWidth: number;
+  textScale: number;
+  labelMeasured: boolean;
   colors: ThemeColors;
   reduceMotion: boolean;
   selectedIndex: { value: number };
@@ -86,24 +80,30 @@ function TabBarItemView({
   onSelect: () => void;
 }) {
   const Icon = item.Icon;
-  const fittedLabelWidth = Math.min(labelWidth * labelScale, maxLabelWidth);
-  const labelFontSize = 14 * labelScale;
+  const labelSlotWidth = textWidth + TAB_BAR_SIZING.activeLabelGap;
   const slotStyle = useAnimatedStyle(() => {
     const active = selectedIndex.value === index;
-    const width = active ? maxActiveWidth : inactiveSize;
+    const width = active ? pillWidth : circleSize;
     return { width: reduceMotion ? width : withTiming(width, TAB_SWITCH_TIMING) };
-  });
+  }, [circleSize, index, pillWidth, reduceMotion]);
   const labelSlotStyle = useAnimatedStyle(() => {
-    const width = selectedIndex.value === index ? fittedLabelWidth + iconLabelGap : 0;
-    return { width: reduceMotion ? width : withTiming(width, TAB_SWITCH_TIMING) };
-  }, [fittedLabelWidth, iconLabelGap]);
+    const active = selectedIndex.value === index;
+    const width = active ? labelSlotWidth : 0;
+    const paddingLeft = active ? TAB_BAR_SIZING.activeLabelGap : 0;
+    return {
+      width: reduceMotion ? width : withTiming(width, TAB_SWITCH_TIMING),
+      paddingLeft: reduceMotion ? paddingLeft : withTiming(paddingLeft, TAB_SWITCH_TIMING),
+    };
+  }, [index, labelSlotWidth, reduceMotion]);
   const labelStyle = useAnimatedStyle(() => ({
-    opacity: selectedIndex.value === index
+    opacity: selectedIndex.value === index && labelMeasured
       ? reduceMotion
         ? 1
-        : withDelay(TAB_SWITCH_TIMING.duration, withTiming(1, LABEL_FADE_TIMING))
-      : 0,
-  }), [index, reduceMotion]);
+        : withTiming(1, LABEL_FADE_TIMING)
+      : reduceMotion
+        ? 0
+        : withTiming(0, LABEL_FADE_TIMING),
+  }), [index, labelMeasured, reduceMotion]);
   const pillBackgroundStyle = useAnimatedStyle(() => {
     const active = selectedIndex.value === index;
     const backgroundColor = active ? colors.tabBarAccent : colors.tabBarCircle;
@@ -112,23 +112,26 @@ function TabBarItemView({
       backgroundColor: reduceMotion ? backgroundColor : withTiming(backgroundColor, TAB_SWITCH_TIMING),
       borderColor: reduceMotion ? borderColor : withTiming(borderColor, TAB_SWITCH_TIMING),
     };
-  });
+  }, [colors, index, reduceMotion]);
 
   return (
-    <Animated.View style={[styles.buttonSlot, slotStyle]}>
+    <Animated.View
+      style={[
+        styles.buttonSlot,
+        slotStyle,
+        !expanded && { shadowColor: colors.shadow },
+        !expanded && styles.inactiveShadow,
+      ]}
+    >
       <Pressable
         accessibilityRole="tab"
         accessibilityLabel={item.accessibilityLabel}
         accessibilityState={{ selected: expanded }}
+        hitSlop={4}
         onPress={onSelect}
         style={({ pressed }) => [styles.pressable, pressed && styles.pressed]}
       >
-        <Animated.View
-          style={[
-            styles.pill,
-            { height: inactiveSize, borderRadius: inactiveSize / 2 },
-          ]}
-        >
+        <Animated.View style={[styles.pill, { height: TAB_BAR_SIZING.itemHeight, borderRadius: radius.pill }]}>
           <Animated.View
             pointerEvents="none"
             style={[styles.pillBackground, pillBackgroundStyle]}
@@ -136,12 +139,27 @@ function TabBarItemView({
           <View
             style={[
               styles.content,
-              { paddingHorizontal: horizontalPadding },
+              {
+                paddingHorizontal: expanded ? TAB_BAR_SIZING.activeHorizontalPadding : 0,
+                justifyContent: expanded ? 'flex-start' : 'center',
+              },
             ]}
           >
-            <View style={[styles.icon, { height: inactiveSize }]}>
+            <View
+              style={[
+                styles.icon,
+                {
+                  width: expanded
+                    ? TAB_BAR_SIZING.activeIconSize
+                    : TAB_BAR_SIZING.inactiveIconSize,
+                  height: TAB_BAR_SIZING.itemHeight,
+                },
+              ]}
+            >
               <Icon
-                size={22}
+                size={expanded
+                  ? TAB_BAR_SIZING.activeIconSize
+                  : TAB_BAR_SIZING.inactiveIconSize}
                 strokeWidth={ICON_STROKE}
                 color={expanded ? colors.white : colors.text}
               />
@@ -150,23 +168,23 @@ function TabBarItemView({
               pointerEvents="none"
               style={[
                 styles.labelSlot,
-                { height: inactiveSize },
+                { height: TAB_BAR_SIZING.itemHeight },
                 labelSlotStyle,
                 labelStyle,
               ]}
             >
               <AppText
                 variant="label"
-                adjustsFontSizeToFit
-                minimumFontScale={0.85}
+                numberOfLines={1}
+                ellipsizeMode="clip"
+                allowFontScaling
+                maxFontSizeMultiplier={TAB_BAR_SIZING.maxFontScale}
                 style={[
                   styles.activeLabel,
                   {
                     color: colors.white,
-                    width: fittedLabelWidth,
-                    fontSize: labelFontSize,
-                    lineHeight: Math.ceil(labelFontSize * 18 / 14),
-                    marginLeft: iconLabelGap,
+                    width: textWidth,
+                    fontSize: TAB_BAR_SIZING.baseLabelSize * textScale,
                   },
                 ]}
               >
@@ -190,18 +208,33 @@ function TabBarVisual({
 }: TabBarVisualProps) {
   const { colors: themeColors } = useTheme();
   const colors = previewColors ?? themeColors;
+  const { fontScale } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
   const selectedTabIndex = useSharedValue(activeIndex);
-  const [rowWidth, setRowWidth] = useState(0);
+  const [containerWidth, setContainerWidth] = useState(0);
   const [labelWidths, setLabelWidths] = useState<Record<string, number>>({});
+
   useEffect(() => {
     if (selectedTabIndex.value !== activeIndex) selectedTabIndex.value = activeIndex;
   }, [activeIndex, selectedTabIndex]);
+
   const activeItem = items[activeIndex];
   const activeLabelWidth = activeItem ? labelWidths[activeItem.key] ?? 0 : 0;
-  const layout = calculateTabBarLayout(rowWidth, items.length, activeLabelWidth);
+  const layout = calculateTabBarLayout(
+    containerWidth,
+    items.length,
+    activeLabelWidth,
+    fontScale,
+  );
+
   return (
-    <View style={[styles.bar, { paddingBottom: bottomInset + spacing.x3 }]}>
+    <View
+      onLayout={(event) => {
+        const width = event.nativeEvent.layout.width;
+        setContainerWidth((current) => current === width ? current : width);
+      }}
+      style={[styles.bar, { paddingBottom: Math.max(bottomInset + spacing.x3, spacing.x3) }]}
+    >
       <View
         style={[
           styles.capsule,
@@ -217,45 +250,42 @@ function TabBarVisual({
             accessible={false}
             pointerEvents="none"
             variant="label"
+            numberOfLines={1}
+            ellipsizeMode="clip"
+            allowFontScaling
+            maxFontSizeMultiplier={TAB_BAR_SIZING.maxFontScale}
             onLayout={(event) => {
               const width = Math.ceil(event.nativeEvent.layout.width);
-              setLabelWidths((current) => current[item.key] === width ? current : { ...current, [item.key]: width });
+              setLabelWidths((current) => current[item.key] === width
+                ? current
+                : { ...current, [item.key]: width });
             }}
             style={[styles.activeLabel, styles.measureLabel]}
           >
             {item.label}
           </AppText>
         ))}
-        <View
-          accessibilityRole="tablist"
-          onLayout={(event) => setRowWidth(event.nativeEvent.layout.width)}
-          style={[styles.row, { columnGap: layout.rowGap }]}
-        >
-          {items.map((item, index) => {
-            const itemLayout = calculateTabBarLayout(rowWidth, items.length, labelWidths[item.key] ?? 0);
-            return (
-              <TabBarItemView
-                key={item.key}
-                item={item}
-                expanded={index === activeIndex}
-                maxActiveWidth={layout.activeWidth}
-                inactiveSize={layout.inactiveSize}
-                horizontalPadding={layout.horizontalPadding}
-                iconLabelGap={layout.iconLabelGap}
-                labelScale={itemLayout.labelScale}
-                labelWidth={labelWidths[item.key] ?? 0}
-                maxLabelWidth={itemLayout.maxLabelWidth}
-                colors={colors}
-                reduceMotion={reduceMotion}
-                selectedIndex={selectedTabIndex}
-                index={index}
-                onSelect={() => {
-                  selectedTabIndex.value = index;
-                  onSelect(item);
-                }}
-              />
-            );
-          })}
+        <View accessibilityRole="tablist" style={styles.row}>
+          {items.map((item, index) => (
+            <TabBarItemView
+              key={item.key}
+              item={item}
+              expanded={index === activeIndex}
+              pillWidth={layout.pillWidth}
+              circleSize={layout.circleSize}
+              textWidth={layout.textWidth}
+              textScale={layout.textScale}
+              labelMeasured={activeLabelWidth > 0}
+              colors={colors}
+              reduceMotion={reduceMotion}
+              selectedIndex={selectedTabIndex}
+              index={index}
+              onSelect={() => {
+                selectedTabIndex.value = index;
+                onSelect(item);
+              }}
+            />
+          ))}
         </View>
       </View>
     </View>
@@ -264,7 +294,6 @@ function TabBarVisual({
 
 export function FloatingTabBar({
   state,
-  descriptors,
   emitter,
   navigateToTab,
   icons,
@@ -275,15 +304,12 @@ export function FloatingTabBar({
   const items = useMemo(
     () => state.routes
       .filter((route) => icons[route.name])
-      .map((route) => {
-        const label = tabLabel(route.name, t);
-        return {
-          key: route.key,
-          label,
-          accessibilityLabel: tabAccessibilityLabel(route.name, t),
-          Icon: icons[route.name],
-        };
-      }),
+      .map((route) => ({
+        key: route.key,
+        label: tabLabel(route.name, t),
+        accessibilityLabel: tabAccessibilityLabel(route.name, t),
+        Icon: icons[route.name],
+      })),
     [icons, state.routes, t],
   );
   const activeKey = state.routes[state.index]?.key;
@@ -364,29 +390,45 @@ const styles = StyleSheet.create({
   bar: {
     width: '100%',
     alignSelf: 'stretch',
-    paddingHorizontal: spacing.x3,
-    paddingTop: spacing.x2,
+    paddingHorizontal: TAB_BAR_SIZING.sideMargin,
   },
   capsule: {
     width: '100%',
+    height: TAB_BAR_SIZING.barHeight,
     borderRadius: radius.pill,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 1,
+    paddingHorizontal: TAB_BAR_SIZING.horizontalPadding,
+    justifyContent: 'center',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 2,
   },
   row: {
     width: '100%',
-    minHeight: 48,
-    paddingHorizontal: CAPSULE_PADDING,
-    paddingVertical: CAPSULE_PADDING,
+    height: TAB_BAR_SIZING.itemHeight,
     flexDirection: 'row',
     alignItems: 'center',
-    columnGap: 0,
+    justifyContent: 'center',
+    columnGap: TAB_BAR_SIZING.itemGap,
     flexWrap: 'nowrap',
   },
-  buttonSlot: { height: 48, flexShrink: 0 },
-  pressable: { flex: 1, minHeight: 48, justifyContent: 'center' },
+  buttonSlot: {
+    height: TAB_BAR_SIZING.itemHeight,
+    flexShrink: 0,
+    borderRadius: radius.pill,
+  },
+  inactiveShadow: {
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.12,
+    shadowRadius: 3,
+    elevation: 2,
+  },
+  pressable: {
+    width: '100%',
+    height: TAB_BAR_SIZING.itemHeight,
+    minHeight: TAB_BAR_SIZING.itemHeight,
+    justifyContent: 'center',
+  },
   pressed: { opacity: 0.88 },
   pill: {
     width: '100%',
@@ -401,27 +443,36 @@ const styles = StyleSheet.create({
   },
   content: {
     width: '100%',
+    height: TAB_BAR_SIZING.itemHeight,
     flexDirection: 'row',
     alignItems: 'center',
   },
   icon: {
-    width: 22,
     flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
   labelSlot: {
     flexShrink: 0,
+    overflow: 'hidden',
     alignItems: 'flex-start',
     justifyContent: 'center',
   },
-  measureLabel: { position: 'absolute', left: 0, top: 0, opacity: 0, flexShrink: 0 },
+  measureLabel: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    opacity: 0,
+    flexShrink: 0,
+    alignSelf: 'flex-start',
+  },
   activeLabel: {
-    fontSize: 14,
+    fontSize: TAB_BAR_SIZING.baseLabelSize,
     lineHeight: 18,
     fontFamily: 'Outfit_600SemiBold',
     includeFontPadding: false,
     flexShrink: 0,
+    overflow: 'hidden',
   },
   gallery: { gap: spacing.x2, marginHorizontal: -spacing.x4 },
 });

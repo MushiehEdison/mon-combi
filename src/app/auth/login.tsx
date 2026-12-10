@@ -1,4 +1,4 @@
-import { Link, router, type Href } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Eye, EyeOff } from 'lucide-react-native';
