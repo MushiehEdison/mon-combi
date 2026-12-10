@@ -19,11 +19,11 @@ export function SquareButton({ Icon, label, onPress, size = 48, tone = 'surface'
   </Pressable>;
 }
 
-/** Small logo tile using the supplied Mon Combi artwork. */
+/** Small logo tile: the Mon Combi car on a white rounded square. */
 export function BrandTile({ size = LOGO_SIZING.brandTile.size }: { size?: number }) {
   const { colors } = useTheme();
   return <View accessibilityRole="image" accessibilityLabel="Mon Combi" style={{ width: size, height: size, borderRadius: size * 0.32, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border }}>
-    <Image source={require('../assets/images/logo.png')} resizeMode="contain" style={{ width: size * LOGO_SIZING.brandTile.imageScale, height: size * LOGO_SIZING.brandTile.imageScale }} />
+    <Image source={require('../assets/images/logo-car.png')} resizeMode="contain" style={{ width: size * LOGO_SIZING.brandTile.imageScale, height: size * LOGO_SIZING.brandTile.imageScale }} />
   </View>;
 }
 

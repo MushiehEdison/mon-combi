@@ -46,9 +46,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FFB000",
+          "backgroundColor": "#208AEF",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 240
+          "imageWidth": 76
         }
       ],
       "@maplibre/maplibre-react-native",
