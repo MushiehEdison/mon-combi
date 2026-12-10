@@ -203,10 +203,18 @@ jobs:
           } >> "$GITHUB_ENV"
           node scripts/configure-android-signing.cjs
       - name: Build signed release APK
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          EXPO_PUBLIC_MAPTILER_KEY: ${{ secrets.EXPO_PUBLIC_MAPTILER_KEY }}
         run: |
           source scripts/ci-step-timer.sh
           ci_step_timer_start "Build signed release APK"
           set -eu
+          if [ -z "${EXPO_PUBLIC_SUPABASE_URL:-}" ] || [ -z "${EXPO_PUBLIC_SUPABASE_ANON_KEY:-}" ]; then
+            echo "::error::EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY must be configured in the mon combi environment." >&2
+            exit 1
+          fi
           cd android
           ./gradlew --no-daemon --quiet --build-cache --parallel -PreactNativeArchitectures=armeabi-v7a,arm64-v8a assembleRelease
       - name: Upload release APK build artifact
