@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { AppText, Badge, Card, EmptyState, ErrorState, OfflineBanner, Screen, Skeleton } from '@/components/base';
+import { AppText, Badge, Button, Card, EmptyState, ErrorState, OfflineBanner, Screen, Skeleton } from '@/components/base';
 import { DetailTable, RouteBlock, UnderlineTabs } from '@/components/ui-kit';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { usePassengerHistory } from '@/features/passenger/requests';
@@ -26,12 +26,13 @@ function HistoryCard({item,onPress}:{item:RequestHistoryItem;onPress:()=>void}){
   const rows:[string,string][]=[[t('requests.detailWhen'),`${formatDate(item.depart_at)}, ${formatTime(item.depart_at)}`]];
   if(item.driver_name)rows.push([t('requests.detailDriver'),item.driver_name]);
   rows.push([t('requests.detailSeats'),String(item.seats)],[t('requests.detailAmount'),item.total_amount!==null?formatMoney(item.total_amount):t('requests.amountUnknown')]);
-  return <Pressable accessibilityRole="button" accessibilityLabel={t('requests.cardAccessibility',{date:formatDate(item.depart_at),point:item.point_name})} onPress={onPress}>
-    <Card>
+  return <Card>
+    <Pressable accessibilityRole="button" accessibilityLabel={t('requests.cardAccessibility',{date:formatDate(item.depart_at),point:item.point_name})} onPress={onPress}>
       <View style={styles.cardHead}><AppText variant="label" style={{color:colors.textMuted}}>{formatDate(item.depart_at)}</AppText><Badge tone={item.status==='annulee'?'error':item.status==='en_attente'?'warning':'success'}>{t(`requests.status.${item.status}`)}</Badge></View>
       <RouteBlock pickupLabel={from} pickup={`${item.point_name}${item.landmark?` · ${item.landmark}`:''}`} destinationLabel={item.destination_city} destination={t('requests.route',{from,to:item.destination_city})}/>
       <DetailTable rows={rows}/>
-    </Card>
-  </Pressable>;
+    </Pressable>
+    {item.status==='terminee'&&item.payment_paid?<Button compact variant="secondary" onPress={onPress}>{t('ratings.rateDriver')}</Button>:null}
+  </Card>;
 }
 const styles=StyleSheet.create({filters:{paddingHorizontal:spacing.x4,paddingTop:spacing.x4},filter:{minHeight:48,justifyContent:'center',paddingHorizontal:spacing.x3,borderWidth:1,borderRadius:999},list:{padding:spacing.x4,gap:spacing.x4},cardHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:spacing.x2}});

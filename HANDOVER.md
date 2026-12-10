@@ -67,6 +67,17 @@ npx supabase functions deploy push-notification --use-api
 npx supabase functions deploy cancel-unfilled-trips --use-api
 ```
 
+## Dossiers conducteurs et services
+
+La migration additive `supabase/migrations/20261207180000_driver_management.sql` ajoute l’année du véhicule, la limite de places configurable, les préférences de service synchronisées, les décisions de vérification et leur journal d’audit. Elle restaure aussi la lecture publique des photos de véhicule; les documents conducteurs restent dans le bucket privé et leurs aperçus utilisent des URL signées temporaires. Examiner puis appliquer cette migration à distance dans cet ordre :
+
+```sh
+npx supabase db push --remote --dry-run
+npx supabase db push --remote
+```
+
+Cette livraison ne modifie aucune Edge Function; aucun déploiement de fonction n’est nécessaire. Les contrôles d’approbation/refus et les notifications de vérification sont exécutés côté base de données.
+
 ## Opérations admin
 
 Utiliser le SQL Editor Supabase avec un compte administrateur de projet ou les scripts de développement liés. Remplacer les valeurs d’exemple avant exécution; ne jamais confirmer un transfert Mobile Money qui n’a pas été vérifié.
@@ -133,6 +144,29 @@ Dans le tableau de bord Supabase, ouvrir **Database → Webhooks → Create a ne
 5. Enregistrer et créer une notification de test. Dans les journaux Edge Functions, une mauvaise clé produit `HTTP 401`; une livraison réussie produit `HTTP 200`. Les journaux n’incluent ni le secret ni les données personnelles.
 
 La fonction est appelée par le webhook avec son propre secret, donc `verify_jwt = false` reste nécessaire; le contrôle `Authorization` est fait dans la fonction.
+
+## Notifications push Android
+
+Pour activer l’envoi Android avec FCM V1 :
+
+1. Dans Firebase Console, ouvrez le projet Mon Combi. Dans **Project settings → Service accounts**, choisissez **Generate new private key** et téléchargez le fichier JSON. Cette clé est secrète : ne la commitez jamais.
+2. Depuis la racine du dépôt, lancez `npx eas-cli@latest credentials`. Choisissez **Android → production → Google Service Account → Manage your Google Service Account Key for Push Notifications (FCM V1) → Set up a Google Service Account Key for Push Notifications (FCM V1) → Upload a new service account key**, puis sélectionnez le JSON téléchargé.
+3. Dans **Project settings → General** de Firebase, téléchargez `google-services.json` pour l’application Android `com.moncombi.app`. Placez-le à la racine du dépôt et configurez `expo.android.googleServicesFile` dans `app.json` avec `./google-services.json`. Ce fichier contient des identifiants publics Firebase; la clé de compte de service, elle, ne doit pas être ajoutée au dépôt.
+4. Après l’ajout de la configuration Firebase, augmentez `expo.version` d’un patch puis construisez et distribuez un nouvel APK :
+
+```sh
+npx eas-cli@latest build --platform android --profile production
+```
+
+Cette étape exige un nouveau build natif; les utilisateurs doivent installer ce nouvel APK avant que les push Android puissent fonctionner. Le client crée déjà le canal Android `default` avant la demande de permission et affiche les notifications reçues au premier plan. La demande système est précédée d’une explication dans l’écran Notifications. Les jetons sont enregistrés par appareil, actualisés par le listener Expo et supprimés à la déconnexion.
+
+La migration additive `supabase/migrations/20261210110000_notifications_ratings_completion.sql` ajoute les préférences serveur, les événements de rappel et les RPC d’évaluation/avis. Examiner puis appliquer les migrations à distance dans cet ordre :
+
+```sh
+npx supabase db push --remote --dry-run
+npx supabase db push --remote
+npx supabase functions deploy push-notification --use-api
+```
 
 ## Procédure de transfert
 

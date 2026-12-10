@@ -2,36 +2,65 @@ import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { AppText, Card, EmptyState, ErrorState, OfflineBanner, Screen, SectionTitle, Skeleton } from '@/components/base';
+import type { TFunction } from 'i18next';
+import { AppText, Button, Card, EmptyState, ErrorState, OfflineBanner, Screen, SectionTitle, Skeleton } from '@/components/base';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { useNotifications, markNotificationRead, type AppNotification } from '@/features/notifications/data';
+import { useNotifications, markAllNotificationsRead, markNotificationRead, type AppNotification } from '@/features/notifications/data';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSession } from '@/providers/SessionProvider';
 import { useTheme } from '@/theme/provider';
 import { spacing } from '@/theme/tokens';
 
-const routes = ['/passenger/point', '/passenger/destinations', '/driver', '/driver/map', '/driver/verification'] as const;
+const routes = ['/passenger/point', '/passenger/destinations', '/driver', '/driver/map', '/driver/verification', '/driver/services', '/driver/history'] as const;
+
+function isNotificationRoute(route: string): boolean {
+  return (routes as readonly string[]).includes(route)
+    || /^\/request\/[a-zA-Z0-9-]+$/.test(route)
+    || /^\/payment\/[a-zA-Z0-9-]+$/.test(route);
+}
 
 export default function NotificationsRoute() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const query = useNotifications();
   const client = useQueryClient();
-  const { user } = useSession();
-  const userId = user?.id;
+  const { user, fakeSession } = useSession();
+  const userId = user?.id ?? fakeSession?.profile.id;
   const { colors } = useTheme();
   const [openError, setOpenError] = useState(false);
+  const [markingAll, setMarkingAll] = useState(false);
 
   const open = async (item: AppNotification) => {
     setOpenError(false);
     try {
       if (!item.read_at) await markNotificationRead(item.id);
-      await client.invalidateQueries({ queryKey: ['notifications', userId] });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['notifications', userId] }),
+        client.invalidateQueries({ queryKey: ['notifications-unread', userId] }),
+      ]);
       const route = item.data.route;
-      if (typeof route === 'string' && (routes as readonly string[]).includes(route)) router.replace(route as Href);
+      if (typeof route === 'string' && isNotificationRoute(route)) router.push(route as Href);
     } catch {
       setOpenError(true);
     }
   };
+
+  const markAll = async () => {
+    setOpenError(false);
+    setMarkingAll(true);
+    try {
+      await markAllNotificationsRead();
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['notifications', userId] }),
+        client.invalidateQueries({ queryKey: ['notifications-unread', userId] }),
+      ]);
+    } catch {
+      setOpenError(true);
+    } finally {
+      setMarkingAll(false);
+    }
+  };
+
+  const unreadCount = query.unreadCount.data ?? 0;
 
   return (
     <Screen style={styles.screen}>
@@ -42,6 +71,7 @@ export default function NotificationsRoute() {
         ListHeaderComponent={
           <>
             <ScreenHeader back title={t('notifications.title')} />
+            {unreadCount > 0 ? <Button compact variant="secondary" loading={markingAll} onPress={() => void markAll()}>{t('notifications.markAllRead')}</Button> : null}
             {openError ? <AppText accessibilityRole="alert" style={{ color: colors.error }}>{t('notifications.markReadError')}</AppText> : null}
             {query.isLoading ? <><Skeleton height={90} /><Skeleton height={90} /></> : null}
             {query.isError ? <ErrorState title={t('notifications.error')} onRetry={() => void query.refetch()} /> : null}
@@ -55,12 +85,12 @@ export default function NotificationsRoute() {
           <Pressable accessibilityRole="button" accessibilityLabel={item.title} onPress={() => void open(item)}>
             <Card style={{ borderColor: item.read_at ? colors.border : colors.blue }}>
               <View style={styles.row}>
-                <SectionTitle>{item.title}</SectionTitle>
+                <SectionTitle>{notificationText(t, item, 'title')}</SectionTitle>
                 {!item.read_at ? <View style={[styles.dot, { backgroundColor: colors.orange }]} /> : null}
               </View>
-              <AppText>{item.body}</AppText>
+              <AppText>{notificationText(t, item, 'body')}</AppText>
               <AppText variant="caption" style={{ color: colors.textMuted }}>
-                {new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Douala' }).format(new Date(item.created_at))}
+                {new Intl.DateTimeFormat(i18n.language.startsWith('en') ? 'en-US' : 'fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Douala' }).format(new Date(item.created_at))}
               </AppText>
             </Card>
           </Pressable>
@@ -68,6 +98,15 @@ export default function NotificationsRoute() {
       />
     </Screen>
   );
+}
+
+function notificationText(t: TFunction, item: AppNotification, part: 'title' | 'body'): string {
+  const event = item.data.event;
+  if (typeof event !== 'string') return item[part];
+  const fallback = item[part];
+  const key = `notifications.events.${event}.${part}`;
+  const reason = typeof item.data.reason === 'string' ? item.data.reason : '';
+  return t(key, { defaultValue: fallback, reason });
 }
 
 const styles = StyleSheet.create({

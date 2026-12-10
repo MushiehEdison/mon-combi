@@ -13,7 +13,7 @@ const validVehicle = {
 };
 
 describe('vehicleFormSchema', () => {
-  it('trims text and converts the seat count while retaining the local-only year', () => {
+  it('trims text and converts the seat count while validating the persisted year', () => {
     expect(vehicleFormSchema.parse(validVehicle)).toMatchObject({
       brand: 'Toyota',
       seats: 4,

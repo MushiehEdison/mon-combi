@@ -18,6 +18,7 @@ import {
   TextField,
 } from '@/components/base';
 import { SquareButton } from '@/components/ui-kit';
+import { DriverServiceChip } from '@/features/driver/DriverServiceChip';
 import { AppMap } from '@/features/map/AppMap';
 import { MapBottomSheet } from '@/features/map/MapBottomSheet';
 import { getOtherRouteOptions, getSelectedRoute, RouteGuidance } from '@/features/map/RouteGuidance';
@@ -379,6 +380,7 @@ export function DriverMapExperience() {
                 ? `${activeTrip.point_name} → ${destinationCity}`
                 : t('driver.map.pickupPoints')}
             </AppText>
+            <DriverServiceChip />
             {activeTrip?.status === 'en_cours' && nextRouteStep ? (
               <View style={styles.flexRow}>
                 <Navigation size={16} color={colors.blue} />

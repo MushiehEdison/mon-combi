@@ -3,12 +3,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Bell, CarFront, CreditCard, Megaphone } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { AppText, Card, Screen } from '@/components/base';
+import { AppText, Button, Card, Screen } from '@/components/base';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useSession } from '@/providers/SessionProvider';
 import { defaultNotificationPreferences, notificationCategories, parseNotificationPreferences, type NotificationCategory, type NotificationPreferences } from '@/features/settings/notification-preferences';
 import { useTheme } from '@/theme/provider';
 import { componentSizes, radius, spacing } from '@/theme/tokens';
+import { supabase } from '@/services/supabase';
+import { registerPushToken } from '@/services/push-notifications';
 
 const preferenceKey = 'mon-combi.notifications';
 const simulatedPreferences = new Map<string, NotificationPreferences>();
@@ -20,6 +22,9 @@ export default function NotificationSettingsRoute() {
   const { fakeSession, user } = useSession();
   const [preferences, setPreferences] = useState<NotificationPreferences>(defaultNotificationPreferences);
   const [storageError, setStorageError] = useState<'load' | 'save' | null>(null);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushEnabled, setPushEnabled] = useState(false);
+  const [pushError, setPushError] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -32,10 +37,26 @@ export default function NotificationSettingsRoute() {
         if (fakeSession) {
           parsed = simulatedPreferences.get(fakeSession.profile.id) ?? defaultNotificationPreferences;
         } else if (user) {
-          const saved = await AsyncStorage.getItem(`${preferenceKey}.${user.id}`);
-          const legacy = saved === null ? await AsyncStorage.getItem(preferenceKey) : null;
-          parsed = parseNotificationPreferences(saved ?? legacy);
-          hasInvalidSavedValue = Boolean((saved ?? legacy) && !parsed);
+          if (!supabase) throw new Error('supabase_configuration');
+          const { data, error } = await supabase.from('notification_preferences')
+            .select('requests,trips,payments,news')
+            .eq('user_id', user.id)
+            .maybeSingle();
+          if (error) throw error;
+          if (data) {
+            parsed = { requests: data.requests, trips: data.trips, payments: data.payments, news: data.news };
+          } else {
+            const saved = await AsyncStorage.getItem(`${preferenceKey}.${user.id}`);
+            const legacy = saved === null ? await AsyncStorage.getItem(preferenceKey) : null;
+            parsed = parseNotificationPreferences(saved ?? legacy);
+            hasInvalidSavedValue = Boolean((saved ?? legacy) && !parsed);
+            parsed ??= defaultNotificationPreferences;
+            const { error: saveError } = await supabase.from('notification_preferences').upsert(
+              { user_id: user.id, ...parsed },
+              { onConflict: 'user_id' },
+            );
+            if (saveError) throw saveError;
+          }
         } else {
           parsed = defaultNotificationPreferences;
         }
@@ -52,20 +73,41 @@ export default function NotificationSettingsRoute() {
     return () => { active = false; };
   }, [fakeSession, user]);
 
-  const toggle = (category: NotificationCategory, enabled: boolean) => {
+  const toggle = async (category: NotificationCategory, enabled: boolean) => {
     const next = { ...preferences, [category]: enabled };
-    setPreferences(next);
     setStorageError(null);
     // DEV-BYPASS: remove before launch
     if (fakeSession) {
+      setPreferences(next);
       simulatedPreferences.set(fakeSession.profile.id, next);
       return;
     }
-    if (!user) return;
-    void AsyncStorage.setItem(`${preferenceKey}.${user.id}`, JSON.stringify(next)).catch((error: unknown) => {
-      console.error('Unable to save local notification preferences', error);
+    if (!user || !supabase) return;
+    const { error } = await supabase.from('notification_preferences').upsert(
+      { user_id: user.id, ...next },
+      { onConflict: 'user_id' },
+    );
+    if (error) {
+      console.error('Unable to save notification preferences', error);
       setStorageError('save');
-    });
+      return;
+    }
+    setPreferences(next);
+  };
+
+  const enablePush = async () => {
+    setPushBusy(true);
+    setPushError(false);
+    try {
+      const registered = await registerPushToken(true);
+      setPushEnabled(registered === true);
+      setPushError(registered === false);
+    } catch (error) {
+      console.error('Unable to register push notifications', error);
+      setPushError(true);
+    } finally {
+      setPushBusy(false);
+    }
   };
 
   return (
@@ -82,7 +124,7 @@ export default function NotificationSettingsRoute() {
               accessibilityRole="button"
               accessibilityLabel={t(`settings.notificationCategories.${category}`)}
               accessibilityState={{ selected: value }}
-              onPress={() => toggle(category, !value)}
+              onPress={() => void toggle(category, !value)}
               style={styles.label}
             >
               <AppText variant="label">{t(`settings.notificationCategories.${category}`)}</AppText>
@@ -91,13 +133,18 @@ export default function NotificationSettingsRoute() {
             <Switch
               accessibilityLabel={t(`settings.notificationCategories.${category}`)}
               value={value}
-              onValueChange={(enabled) => toggle(category, enabled)}
+              onValueChange={(enabled) => void toggle(category, enabled)}
               trackColor={{ false: colors.chip, true: colors.orange }}
               thumbColor={colors.surface}
             />
           </Card>;
         })}
-        <AppText variant="caption" style={{ color: colors.textMuted }}>{t('settings.notificationsLocalOnly')}</AppText>
+        <AppText variant="caption" style={{ color: colors.textMuted }}>{t('settings.notificationsDescription')}</AppText>
+        <AppText variant="caption" style={{ color: colors.textMuted }}>{t('settings.pushPermissionExplanation')}</AppText>
+        <Button variant="secondary" loading={pushBusy} disabled={pushEnabled} onPress={() => void enablePush()}>
+          {t(pushEnabled ? 'settings.pushEnabled' : 'settings.enablePush')}
+        </Button>
+        {pushError ? <AppText accessibilityRole="alert" style={{ color: colors.error }}>{t('settings.pushError')}</AppText> : null}
         {storageError ? <AppText accessibilityRole="alert" style={{ color: colors.error }}>{t(storageError === 'load' ? 'settings.notificationsLoadError' : 'settings.notificationsSaveError')}</AppText> : null}
       </ScrollView>
     </Screen>

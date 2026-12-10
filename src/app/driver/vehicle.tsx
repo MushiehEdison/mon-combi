@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router } from 'expo-router';
@@ -12,19 +11,17 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { DetailTable } from '@/components/ui-kit';
 import { saveDriverVehicle, setSimulatedDriverVehicle, useDriverProfile, useDriverVehicle } from '@/features/driver/data';
 import { errorMessageKey, prepareDriverUpload } from '@/features/driver/uploads';
-import { vehicleFormSchema, type VehicleFormInput, type VehicleFormValues } from '@/features/driver/vehicle-schema';
+import { createVehicleFormSchema, type VehicleFormInput, type VehicleFormValues } from '@/features/driver/vehicle-schema';
 import { supabase } from '@/services/supabase';
 import { useSession } from '@/providers/SessionProvider';
 import { useTheme } from '@/theme/provider';
 import { componentSizes, radius, spacing } from '@/theme/tokens';
 import type { Database } from '@/types/database';
 import { useUpdateReloadBlocker } from '@/services/update-reload-guard';
+import { useConfig } from '@/features/passenger/data';
 
 type VehicleType = Database['public']['Tables']['vehicles']['Row']['vehicle_type'];
 const vehicleTypes: VehicleType[] = ['berline', 'minibus', 'pick_up', 'camion'];
-const yearKey = (id: string) => `mon-combi.vehicle-year.${id}`;
-const fakeVehicleYears = new Map<string, string>();
-
 const emptyForm: VehicleFormInput = {
   brand: '', model: '', color: '', plate: '', seats: '', year: String(new Date().getFullYear()),
   vehicle_type: 'berline', has_ac: false,
@@ -37,6 +34,7 @@ export default function DriverVehicleRoute() {
   const client = useQueryClient();
   const vehicle = useDriverVehicle();
   const driver = useDriverProfile();
+  const config = useConfig();
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -44,10 +42,10 @@ export default function DriverVehicleRoute() {
   const [savedSimulated, setSavedSimulated] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [displayYear, setDisplayYear] = useState<string | null>(null);
-  const ownerId = fakeSession?.profile.id ?? user?.id;
+  const maxSeats = Number(config.data?.max_vehicle_seats ?? 100);
+  const schema = useMemo(() => createVehicleFormSchema(maxSeats), [maxSeats]);
   const { control, handleSubmit, reset, formState: { errors, isDirty } } = useForm<VehicleFormInput, unknown, VehicleFormValues>({
-    resolver: zodResolver(vehicleFormSchema),
+    resolver: zodResolver(schema),
     defaultValues: emptyForm,
   });
   useUpdateReloadBlocker('driver-vehicle-form', isDirty || busy || Boolean(photoPreview && photoPreview !== vehicle.data?.photo_url));
@@ -55,38 +53,26 @@ export default function DriverVehicleRoute() {
   useEffect(() => {
     let active = true;
     if (vehicle.isLoading || vehicle.isError) return;
-    const initialize = async () => {
-      let storedYear: string | null = null;
-      if (fakeSession && ownerId) storedYear = fakeVehicleYears.get(ownerId) ?? null;
-      else if (ownerId) {
-        try {
-          storedYear = await AsyncStorage.getItem(yearKey(ownerId));
-        } catch (error) {
-          console.error('Unable to load the locally stored vehicle year', error);
-          setErrorKey('year_storage_error');
-        }
-      }
+    const initialize = () => {
       if (!active) return;
       const current = vehicle.data;
-      const year = storedYear ?? String(new Date().getFullYear());
       reset({
         brand: current?.brand ?? '',
         model: current?.model ?? '',
         color: current?.color ?? '',
         plate: current?.plate ?? '',
         seats: current ? String(current.seats) : '',
-        year,
+        year: current ? String(current.year ?? '') : String(new Date().getFullYear()),
         vehicle_type: current?.vehicle_type ?? 'berline',
         has_ac: current?.has_ac ?? false,
       });
       setPhotoUrl(current?.photo_url ?? null);
       setPhotoPreview(current?.photo_url ?? null);
-      setDisplayYear(storedYear);
       setEditing(!current);
     };
-    void initialize();
+    initialize();
     return () => { active = false; };
-  }, [fakeSession, ownerId, reset, vehicle.data, vehicle.isError, vehicle.isLoading]);
+  }, [reset, vehicle.data, vehicle.isError, vehicle.isLoading]);
 
   const choosePhoto = async () => {
     setErrorKey(null);
@@ -142,9 +128,12 @@ export default function DriverVehicleRoute() {
         color: form.color,
         plate: form.plate.toUpperCase(),
         seats: form.seats,
+        year: Number(form.year),
         has_ac: form.has_ac,
         photo_url: photoUrl,
         vehicle_type: form.vehicle_type,
+        review_status: vehicle.data?.photo_url === photoUrl ? vehicle.data?.review_status ?? 'non_soumis' : 'non_soumis',
+        review_rejection_reason: vehicle.data?.photo_url === photoUrl ? vehicle.data?.review_rejection_reason ?? null : null,
       };
       const simulatedVehicle = {
         ...(vehicle.data ?? {}),
@@ -155,8 +144,6 @@ export default function DriverVehicleRoute() {
       };
       setSimulatedDriverVehicle(fakeSession.profile.id, simulatedVehicle);
       client.setQueryData(['driver-vehicle', fakeSession.profile.id], simulatedVehicle);
-      fakeVehicleYears.set(fakeSession.profile.id, String(form.year));
-      setDisplayYear(String(form.year));
       setSavedSimulated(true);
       setSaveSuccess(true);
       setBusy(false);
@@ -174,6 +161,7 @@ export default function DriverVehicleRoute() {
       color: form.color,
       plate: form.plate.toUpperCase(),
       seats: form.seats,
+      year: Number(form.year),
       has_ac: form.has_ac,
       photo_url: photoUrl,
       vehicle_type: form.vehicle_type,
@@ -187,21 +175,14 @@ export default function DriverVehicleRoute() {
       return;
     }
     setBusy(false);
-    try {
-      await AsyncStorage.setItem(yearKey(user.id), String(form.year));
-      setDisplayYear(String(form.year));
-    } catch (error) {
-      console.error('Unable to save the locally stored vehicle year', error);
-      setErrorKey('year_storage_error');
-    }
     await client.invalidateQueries({ queryKey: ['driver-vehicle', user.id] });
     await client.invalidateQueries({ queryKey: ['driver-profile', user.id] });
     setEditing(false);
     setSaveSuccess(true);
   };
 
-  if (vehicle.isLoading || driver.isLoading) return <Screen style={styles.screen}><ScreenHeader back title={t('driver.vehicle.title')} /><Skeleton height={componentSizes.vehiclePhoto}/><Skeleton height={spacing.x8 * 4}/></Screen>;
-  if (vehicle.isError || driver.isError) return <Screen style={styles.screen}><ScreenHeader back title={t('driver.vehicle.title')} /><ErrorState title={t('driver.error')} onRetry={() => { void vehicle.refetch(); void driver.refetch(); }} /><OfflineBanner /></Screen>;
+  if (vehicle.isLoading || driver.isLoading || config.isLoading) return <Screen style={styles.screen}><ScreenHeader back title={t('driver.vehicle.title')} /><Skeleton height={componentSizes.vehiclePhoto}/><Skeleton height={spacing.x8 * 4}/></Screen>;
+  if (vehicle.isError || driver.isError || config.isError) return <Screen style={styles.screen}><ScreenHeader back title={t('driver.vehicle.title')} /><ErrorState title={t('driver.error')} onRetry={() => { void vehicle.refetch(); void driver.refetch(); void config.refetch(); }} /><OfflineBanner /></Screen>;
 
   const status = driver.data?.verification_status ?? 'non_soumis';
   const cancelEdit = () => {
@@ -212,7 +193,7 @@ export default function DriverVehicleRoute() {
       color: current?.color ?? '',
       plate: current?.plate ?? '',
       seats: current ? String(current.seats) : '',
-      year: displayYear ?? String(new Date().getFullYear()),
+      year: current ? String(current.year ?? '') : String(new Date().getFullYear()),
       vehicle_type: current?.vehicle_type ?? 'berline',
       has_ac: current?.has_ac ?? false,
     });
@@ -241,12 +222,11 @@ export default function DriverVehicleRoute() {
             <DetailTable rows={[
               [t('driver.vehicle.color'), vehicle.data.color],
               [t('driver.vehicle.plate'), vehicle.data.plate],
-              [t('driver.vehicle.year'), displayYear ?? t('driver.vehicle.yearUnavailable')],
+              [t('driver.vehicle.year'), vehicle.data.year ? String(vehicle.data.year) : t('driver.vehicle.yearUnavailable')],
               [t('driver.vehicle.seats'), String(vehicle.data.seats)],
               [t('driver.vehicle.type'), t(`driver.vehicle.types.${vehicle.data.vehicle_type}`)],
               [t('driver.vehicle.airConditioning'), t(vehicle.data.has_ac ? 'common.oui' : 'common.non')],
             ]} />
-            <AppText variant="caption" style={{ color: colors.textMuted }}>{t('driver.vehicle.yearLocalOnly')}</AppText>
             <Button onPress={() => { setSaveSuccess(false); setEditing(true); }}>{t('driver.vehicle.modify')}</Button>
           </Card>
           {savedSimulated ? <AppText variant="caption" style={{ color: colors.textMuted }}>{t('driver.vehicle.simulated')}</AppText> : null}
@@ -274,7 +254,6 @@ export default function DriverVehicleRoute() {
             error={fieldState.error ? t('driver.vehicle.errors.year') : undefined}
           />
         )} />
-        <AppText variant="caption" style={{ color: colors.textMuted }}>{t('driver.vehicle.yearLocalOnly')}</AppText>
         <Controller control={control} name="vehicle_type" render={({ field }) => (
           <>
             <AppText variant="label">{t('driver.vehicle.type')}</AppText>
@@ -285,12 +264,12 @@ export default function DriverVehicleRoute() {
         )} />
         <Controller control={control} name="seats" render={({ field, fieldState }) => (
           <TextField
-            label={t('driver.vehicle.seats')}
+            label={t('driver.vehicle.seats', { max: maxSeats })}
             value={field.value}
             onChangeText={(value) => field.onChange(value.replace(/\D/g, ''))}
             onBlur={field.onBlur}
             keyboardType="number-pad"
-            error={fieldState.error ? t('driver.vehicle.errors.seats') : undefined}
+            error={fieldState.error ? t('driver.vehicle.errors.seats', { max: maxSeats }) : undefined}
           />
         )} />
         <Controller control={control} name="has_ac" render={({ field }) => (
@@ -308,7 +287,7 @@ export default function DriverVehicleRoute() {
         {errorKey ? <AppText accessibilityRole="alert" style={{ color: colors.error }}>{t(`driver.vehicle.errors.${errorKey}`)}</AppText> : null}
         {savedSimulated ? <AppText variant="caption" style={{ color: colors.textMuted }}>{t('driver.vehicle.simulated')}</AppText> : null}
         {errorKey === 'save_error' || errorKey === 'upload_network_error' ? <OfflineBanner /> : null}
-        <Button loading={busy} onPress={() => void handleSubmit(save)()}>{t('driver.vehicle.save')}</Button>
+        <Button loading={busy} disabled={busy} onPress={() => void handleSubmit(save)()}>{t('driver.vehicle.save')}</Button>
         </>}
       </ScrollView>
     </Screen>

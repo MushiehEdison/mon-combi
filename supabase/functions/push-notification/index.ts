@@ -49,6 +49,23 @@ Deno.serve(async request => {
     auth: { autoRefreshToken: false, persistSession: false },
     global: { fetch: fetchWithTimeout },
   });
+  const rawCategory = notification.data?.category;
+  const category = rawCategory === 'requests' || rawCategory === 'trips' || rawCategory === 'payments' || rawCategory === 'news'
+    ? rawCategory
+    : 'news';
+  const { data: preferences, error: preferencesError } = await admin
+    .from('notification_preferences')
+    .select(category)
+    .eq('user_id', notification.user_id)
+    .maybeSingle();
+  if (preferencesError) {
+    console.error('Push preference lookup failed.', preferencesError.code ?? 'unknown_error');
+    return response({ error: 'push_preference_lookup_failed' }, 500);
+  }
+  if (!preferences?.[category]) {
+    console.info('Push webhook completed: HTTP 200; category disabled by user.');
+    return response({ sent: 0, skipped: 'preference_disabled' });
+  }
   const { data: tokens, error: tokenError } = await admin
     .from('push_tokens')
     .select('id,token')

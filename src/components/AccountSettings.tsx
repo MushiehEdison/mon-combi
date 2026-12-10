@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { AppText, Badge, Button, Card, Screen, TextField } from '@/components/base';
 import { ICON_STROKE, Segmented } from '@/components/ui-kit';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { DriverServiceChip } from '@/features/driver/DriverServiceChip';
 import { useActiveRole, type ActiveRole } from '@/features/auth/active-role';
 import { useSession } from '@/providers/SessionProvider';
 import { supabase } from '@/services/supabase';
@@ -61,9 +62,10 @@ export function AccountSettings({role}:{role:ActiveRole}){
  return <Screen style={styles.screen}><ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
   <ScreenHeader title={t(role==='passenger'?'common.tabs.settings':'common.tabs.profile')}/>
 
+  {role==='driver'?<DriverServiceChip/>:null}
   <Card style={styles.profile}>
    <View style={[styles.avatar,{backgroundColor:colors.orange}]}><AppText variant="title" style={{color:colors.onOrange}}>{initial}</AppText><View style={[styles.avatarDot,{backgroundColor:colors.blue,borderColor:colors.surface}]}/></View>
-   <View style={{flex:1,gap:spacing.x1}}><AppText variant="section" numberOfLines={1}>{profile?.full_name||t('auth.settings.name')}</AppText><AppText variant="caption" style={{color:colors.textMuted}} numberOfLines={1}>{profile?.phone??''}</AppText></View>
+   <View style={{flex:1,gap:spacing.x1}}><AppText variant="section" numberOfLines={1}>{profile?.full_name||t('auth.settings.name')}</AppText><AppText variant="caption" style={{color:colors.textMuted}} numberOfLines={1}>{profile?.phone??''}</AppText>{role==='driver'?<DriverProfileRating/>:null}</View>
    <Badge tone="success">{t(role==='passenger'?'common.role.passenger':'common.role.driver')}</Badge>
   </Card>
 
@@ -82,6 +84,10 @@ export function AccountSettings({role}:{role:ActiveRole}){
   </Section>
 
   {role==='driver'?<DriverProfileSections/>:null}
+
+  {profile?.is_admin?<Section title={t('admin.verification.title')}>
+   <Group><Row Icon={ShieldCheck} label={t('admin.verification.open')} caption={t('admin.verification.pendingDescription')} onPress={()=>router.push('/admin/verifications' as Href)}/></Group>
+  </Section>:null}
 
   {role==='passenger'?<Section title={t('common.settings.accountTitle')}>
    <Group>
@@ -136,7 +142,6 @@ function DriverProfileSections(){
  const{t}=useTranslation();const profile=useDriverProfile();const vehicle=useDriverVehicle();const trips=useDriverTrips(true);const earnings=useDriverEarnings('month');const status=profile.data?.verification_status??'non_soumis';
  return <Section title={t('driver.profile.sectionTitle')}>
   <Group>
-   {profile.data?<Row Icon={Star} label={t('ratings.myRating')} caption={t('requests.rating',{rating:Number(profile.data.rating_avg).toFixed(1),count:profile.data.rating_count})}/>:null}
    <Row Icon={History} label={t('common.tabs.history')} caption={t('driver.profile.completedTrips',{count:trips.data?.length??0})} onPress={()=>router.push('/driver/history' as Href)}/>
    <Row Icon={Wallet} label={t('common.tabs.payments')} caption={earnings.data?t('driver.profile.monthlyEarnings',{due:formatMoney(earnings.data.amount_due),paid:formatMoney(earnings.data.amount_paid)}):undefined} onPress={()=>router.push('/driver/payments' as Href)}/>
    <Row Icon={CarFront} label={t('driver.profile.vehicle')} caption={vehicle.data?`${vehicle.data.brand} ${vehicle.data.model}`:t('driver.profile.vehicleMissing')} onPress={()=>router.push('/driver/vehicle' as Href)}/>
@@ -145,6 +150,12 @@ function DriverProfileSections(){
    <Row Icon={FileText} label={t('driver.documents.title')} onPress={()=>router.push('/driver/documents' as Href)}/>
   </Group>
  </Section>;
+}
+
+function DriverProfileRating(){
+ const{t}=useTranslation();const{colors}=useTheme();const profile=useDriverProfile();
+ if(!profile.data)return null;
+ return <View style={{flexDirection:'row',alignItems:'center',gap:spacing.x1}}><Star size={14} color={colors.warning} fill={colors.warning}/><AppText variant="caption" style={{color:colors.textMuted}}>{t('requests.rating',{rating:Number(profile.data.rating_avg).toFixed(1),count:profile.data.rating_count})}</AppText></View>;
 }
 
 const styles=StyleSheet.create({

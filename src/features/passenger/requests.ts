@@ -5,10 +5,9 @@ import { createRealtimeTopic } from '@/services/realtime-topic';
 import { supabase } from '@/services/supabase';
 import { useSession } from '@/providers/SessionProvider';
 import type { RequestHistoryItem } from '@/types/database';
-import { registerPushToken } from '@/services/push-notifications';
 import { fetchWithOfflineCache } from '@/services/offline-cache';
 // DEV-BYPASS: remove before launch
-import { createDemoHistoryItem, createDemoRequest, getDemoRequest, isDevBypassActive } from '@/dev/auth-bypass';
+import { createDemoCompletedHistoryItem, createDemoHistoryItem, createDemoRequest, getDemoRequest, isDevBypassActive } from '@/dev/auth-bypass';
 
 const ACTIVE = ['en_attente', 'confirmee', 'payee', 'en_cours'] as const;
 export function useActiveRequest(subscribe = true) {
@@ -37,7 +36,7 @@ export function usePassengerHistory() {
   const { user, fakeSession } = useSession(); const [offline, setOffline] = useState(false);
   const query = useInfiniteQuery({ queryKey: ['passenger-history', user?.id ?? fakeSession?.profile.id], enabled: Boolean((user && supabase) || fakeSession), initialPageParam: 0, queryFn: async ({ pageParam, signal }): Promise<RequestHistoryItem[]> => {
     // DEV-BYPASS: remove before launch
-    if (fakeSession) return pageParam === 0 ? [createDemoHistoryItem()] : [];
+    if (fakeSession) return pageParam === 0 ? [createDemoHistoryItem(), createDemoCompletedHistoryItem()] : [];
     const database = supabase;
     if (!database) throw new Error('supabase_configuration');
     const result = await fetchWithOfflineCache(`passenger-history.${user?.id}.${pageParam}`, async () => {
@@ -76,6 +75,5 @@ export async function createPassengerRequest(input: { originPointId: string; des
   if (!supabase) throw new Error('supabase_configuration');
   const { data, error } = await supabase.rpc('create_request', { p_origin_point_id: input.originPointId, p_destination_city: input.destinationCity, p_depart_at: input.departAt, p_seats: input.seats, p_trip_id: input.tripId ?? null, p_destination_label: input.destinationLabel ?? null });
   if (error) throw error;
-  void registerPushToken().catch(registrationError => console.error('Impossible d’enregistrer les notifications.', registrationError));
   return data;
 }

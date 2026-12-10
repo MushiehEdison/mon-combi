@@ -506,8 +506,12 @@
       "current": "Current language",
       "followsDevice": "Automatically follows your device language."
     },
-    "notificationsDescription": "Choose which categories of alerts you want to receive on this device.",
-    "notificationsLocalOnly": "This setting is saved on this device. It does not yet change the notifications sent or your phone permissions.",
+    "notificationsDescription": "Choose which categories of push alerts you want to receive. In-app notifications remain available in the notification center.",
+    "notificationsLocalOnly": "Notification preferences are saved to your account.",
+    "pushPermissionExplanation": "Allow push notifications to receive important trip and booking updates when Mon Combi is closed.",
+    "enablePush": "Enable push notifications",
+    "pushEnabled": "Push notifications are enabled",
+    "pushError": "Could not enable push notifications. Check your device settings and try again.",
     "help": {
       "title": "Help and contact",
       "heading": "Need help?",
@@ -546,8 +550,8 @@
       "news": "Service updates",
       "newsDescription": "Announcements and general Mon Combi information."
     },
-    "notificationsLoadError": "Could not read these local preferences. Check this device's storage.",
-    "notificationsSaveError": "Could not save these preferences on this device.",
+    "notificationsLoadError": "Could not load your notification preferences. Check your connection and try again.",
+    "notificationsSaveError": "Could not save your notification preferences. Check your connection and try again.",
     "delete": {
       "heading": "Request account deletion",
       "draftDetails": "Submitting creates a request for the team to review. It does not immediately delete your account or data that must be retained for legal obligations or payment tracking."
@@ -557,7 +561,7 @@
     "error": "Driver account information is unavailable. Try again.",
     "services": {
       "title": "Choose your service",
-      "subtitle": "Select one or more services. Your selection will not unlock any service before your account is verified.",
+      "subtitle": "Choose one active service. It will remain unavailable until your driver account is verified.",
       "verificationNote": "All services remain locked until your driver account has been verified.",
       "saveError": "Could not save your services. Check your connection and try again.",
       "pro": {
@@ -580,6 +584,18 @@
       "lockedUntilVerified": "You can set up your services, but they will remain unavailable until your account is verified.",
       "selected": "Selected",
       "notSelected": "Not selected",
+      "choose": "Choose this service",
+      "currentService": "Current service",
+      "indicatorAccessibility": "{{service}}, {{status}}. Open My services.",
+      "comparison": "Compare services",
+      "proRule": "Combi Pro: {{price}} per seat, minimum {{seats}} seats. Commission: {{commission}}%.",
+      "partageRule": "Combi Partage: {{min}}–{{max}} per seat, minimum {{seats}} seats. Commission: {{commission}}%.",
+      "vehicleSeatCapacity": "Vehicle capacity: {{count}} seats.",
+      "vehicleRequired": "Add a vehicle before setting up a service.",
+      "openVehicle": "Add a vehicle",
+      "confirmTitle": "Confirm service change",
+      "confirmBody": "Your active service will be {{service}}. Trips already published will not change.",
+      "confirmAction": "Confirm and save",
       "routeLabel": "Offered route",
       "route": "Douala ↔ Yaoundé",
       "pickupPoints": "Offered departure points",
@@ -612,6 +628,7 @@
         "price_min": "The price is below the permitted minimum.",
         "price_max": "The price exceeds the permitted maximum.",
         "seats_invalid": "Enter at least one available seat.",
+        "seats_min": "The number of seats is below the minimum required for this service.",
         "seats_vehicle": "The number of seats cannot exceed the vehicle capacity."
       }
     },
@@ -639,7 +656,9 @@
       "description": "Turn on your availability to receive new requests.",
       "toggle": "Change my availability",
       "locked": "Availability locked",
-      "lockReason": "Your account must be verified before you can go online."
+      "lockReason": "Your account must be verified before you can go online.",
+      "missingItems": "Complete the following to activate your account:",
+      "reviewPending": "Your application is awaiting review. You cannot go online or publish trips yet."
     },
     "homeMap": {
       "noService": "No service selected",
@@ -712,9 +731,9 @@
       "plate": "License plate",
       "year": "Vehicle year",
       "yearUnavailable": "Not provided",
-      "yearLocalOnly": "This information is saved on this device and has not been synced yet.",
+      "yearLocalOnly": "The vehicle year is saved to your profile.",
       "type": "Vehicle type",
-      "seats": "Number of seats (1 to 100)",
+      "seats": "Number of seats (1 to {{max}})",
       "airConditioning": "Air conditioning",
       "photo": "Vehicle photo",
       "photoEmpty": "Add a clear photo of the vehicle.",
@@ -731,7 +750,7 @@
       "errors": {
         "required": "This field is required.",
         "too_long": "This value is too long.",
-        "seats": "Enter a whole number of seats between 1 and 100.",
+        "seats": "Enter a whole number of seats between 1 and {{max}}.",
         "year": "Enter a valid year from 1950 onward.",
         "photo_required": "Add a photo of the vehicle.",
         "validation": "Complete all fields and choose a vehicle photo.",
@@ -741,7 +760,7 @@
         "upload_type_error": "Unsupported format. Use a JPEG or PNG file.",
         "upload_size_error": "The file exceeds the 5 MB limit.",
         "upload_network_error": "Could not upload. Check your connection and try again.",
-        "year_storage_error": "The vehicle was saved, but its year could not be saved on this device."
+        "year_storage_error": "Could not save the vehicle year."
       }
     },
     "documents": {
@@ -778,8 +797,8 @@
       "missingCount_other": "{{count}} documents to add or replace.",
       "openVerification": "View verification status",
       "missingDocuments": "Add the required documents, including a vehicle photo, before submitting your application.",
-      "additionalRequirements": "The current verification process also requires a vehicle inspection and a driver photo.",
-      "vehiclePhotoStatusNote": "This photo follows the status of the entire application; a rejected application does not necessarily mean this image was rejected.",
+      "additionalRequirements": "Required documents: identity document, driver's license, vehicle registration, insurance, and vehicle photo.",
+      "vehiclePhotoStatusNote": "The displayed status and reason apply to this vehicle photo.",
       "simulatedUpload": "Demo file kept in memory (simulated).",
       "addVehiclePhoto": "Add photo from Vehicle",
       "replaceVehiclePhoto": "Replace photo from Vehicle",
@@ -826,6 +845,7 @@
         "completeProfile": "Add your name and phone number to your profile.",
         "vehicle": "Vehicle added",
         "addVehicle": "Add your vehicle details and photo.",
+        "cargoVehicle": "For the Cargo service, choose a pickup truck or a van.",
         "documents": "Documents submitted",
         "sendDocuments": "Add the required documents and submit your application.",
         "review": "Application review",
@@ -928,10 +948,13 @@
         "week": "Week",
         "month": "Month"
       },
+      "historyTabs": {
+        "trips": "Trips",
+        "reviews": "Reviews"
+      },
       "noHistory": "No trips during this period.",
       "detail": "Departure details",
       "earningsLater": "Open the Payments tab to see your earnings breakdown.",
-      "ratingsLater": "Ratings will be available in a future update.",
       "locationPrivacy": "To help passengers who have paid find you, your location is shared every 7 seconds from “I've arrived” until the trip ends or is cancelled. Only those passengers can see it. It is deleted after 24 hours. On Android, a notification remains visible while tracking runs in the background.",
       "locationPermission": "Allow location access to share your trip with passengers.",
       "pushPermissionHint": "Allow notifications in your phone settings to receive new requests and trip updates.",
@@ -973,19 +996,59 @@
     "open": "Open notifications",
     "empty": "No notifications yet.",
     "error": "Could not load notifications. Try again.",
-    "markReadError": "Could not update this notification. Check your connection and try again."
+    "markReadError": "Could not update this notification. Check your connection and try again.",
+    "markAllRead": "Mark all as read",
+    "events": {
+      "request_accepted": { "title": "Request accepted", "body": "The driver accepted your booking request." },
+      "request_declined": { "title": "Request declined", "body": "The driver could not accept your booking request." },
+      "request_cancelled": { "title": "Request cancelled", "body": "A passenger cancelled their booking request." },
+      "nearby_request": { "title": "New nearby request", "body": "A trip request is available near you." },
+      "payment_reminder": { "title": "Payment pending", "body": "You have a few minutes left to confirm payment for your trip." },
+      "payment_expired": { "title": "Payment expired", "body": "The 15-minute payment window has expired. You can try paying again." },
+      "payment_confirmed": { "title": "Payment confirmed", "body": "Your payment is confirmed." },
+      "passenger_payment_confirmed": { "title": "Passenger payment confirmed", "body": "A passenger's payment for your trip is confirmed." },
+      "boarding_code_ready": { "title": "Boarding code ready", "body": "Your boarding code is available in your booking details." },
+      "trip_started": { "title": "Trip started", "body": "Your driver has started the trip." },
+      "trip_departure_reminder": { "title": "Departure in 30 minutes", "body": "Your confirmed departure is approaching. Get your vehicle and pickup point ready." },
+      "trip_completed": { "title": "Rate your driver", "body": "Your trip is complete. Share your feedback about the driver." },
+      "trip_cancelled_minimum": { "title": "Departure cancelled", "body": "The minimum number of seats was not reached. The departure has been cancelled." },
+      "trip_cancelled": { "title": "Departure cancelled", "body": "The driver cancelled this departure." },
+      "driver_arrived": { "title": "Driver arrived", "body": "Your driver has arrived at the pickup point." },
+      "verification_valide": { "title": "Driver account verified", "body": "Your driver account has been verified." },
+      "verification_refuse": { "title": "Driver verification needs changes", "body": "Your driver application needs an update: {{reason}}" },
+      "service_change_decision": { "title": "Service updated", "body": "Your service change has been applied." },
+      "new_review": { "title": "New review received", "body": "A passenger has left a review on your driver profile." }
+    }
   },
   "ratings": {
     "title": "Rate {{name}}",
+    "rateDriver": "Rate your driver",
     "myRating": "My average rating",
     "starLabel_one": "{{count}} star",
     "starLabel_other": "{{count}} stars",
     "comment": "Comment (optional)",
+    "commentPlaceholder": "Tell us about your trip",
     "send": "Submit my rating",
     "later": "Later",
+    "thankYou": "Thank you for your review!",
+    "savedRating": "Your rating: {{count}} out of 5",
     "error": "Could not submit this rating. Try again.",
-    "loadError": "Could not load pending ratings.",
-    "laterError": "Could not postpone this request. Try again."
+    "loadError": "Could not load the rating form. Try again.",
+    "laterError": "Could not postpone this request. Try again.",
+    "tags": {
+      "ponctuel": "On time",
+      "conduite_agreable": "Comfortable driving",
+      "vehicule_propre": "Clean vehicle",
+      "courtois": "Courteous"
+    }
+  },
+  "reviews": {
+    "summary": "Your reviews",
+    "count_one": "{{count}} review",
+    "count_other": "{{count}} reviews",
+    "empty": "No reviews yet",
+    "emptyBody": "Passenger reviews will appear here after completed trips.",
+    "loadError": "Could not load your reviews. Try again."
   },
   "routing": {
     "summary": "Route",
@@ -1019,5 +1082,26 @@
     "download": "Download the new version",
     "maintenance": "Important information",
     "maintenanceDismiss": "Close"
+  },
+  "admin": {
+    "verification": {
+      "title": "Verifications",
+      "open": "Review driver applications",
+      "pendingDescription": "View and process pending verification requests.",
+      "loading": "Loading pending applications…",
+      "notAllowed": "This page is for administrators only.",
+      "empty": "No pending applications.",
+      "driver": "Driver",
+      "vehicle": "Vehicle",
+      "year": "Year",
+      "documents": "Documents",
+      "openDocument": "Open document",
+      "approve": "Approve application",
+      "reject": "Reject application",
+      "reason": "Reason for rejection (required)",
+      "reasonRequired": "Enter a reason before rejecting.",
+      "reviewError": "Could not save this decision. Try again.",
+      "reviewed": "Decision saved."
+    }
   }
 }

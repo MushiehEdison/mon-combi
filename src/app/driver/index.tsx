@@ -19,6 +19,7 @@ import {
 } from '@/components/base';
 import { NotificationBell } from '@/components/NotificationBell';
 import { SquareButton } from '@/components/ui-kit';
+import { DriverServiceChip } from '@/features/driver/DriverServiceChip';
 import {
   driverAction,
   publishDriverTrip,
@@ -61,7 +62,7 @@ const configNumber = (value: unknown) => typeof value === 'number' ? value : typ
 export default function DriverHomeRoute() {
   const { t } = useTranslation();
   const { colors, resolved } = useTheme();
-  const { user, fakeSession } = useSession();
+  const { user, fakeSession, profile: accountProfile } = useSession();
   const client = useQueryClient();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
@@ -99,6 +100,7 @@ export default function DriverHomeRoute() {
   const [pendingRequest, setPendingRequest] = useState<DriverRequestFeedItem | null>(null);
   const [pendingCancelTrip, setPendingCancelTrip] = useState('');
   const [selectedTrip, setSelectedTrip] = useState('');
+  const [pushBusy, setPushBusy] = useState(false);
   const [service, setService] = useState<ServiceType>('pro');
   const [pointId, setPointId] = useState('');
   const [destination, setDestination] = useState('Yaoundé');
@@ -132,6 +134,12 @@ export default function DriverHomeRoute() {
     { key: 'services', route: '/driver/services' as Href, icon: BriefcaseBusiness, complete: setupProgress.servicesComplete },
     { key: 'documents', route: '/driver/documents' as Href, icon: FileCheck2, complete: setupProgress.documentsComplete },
   ];
+  const missingVerificationItems = [
+    { key: 'profile', complete: Boolean(accountProfile?.full_name.trim() && accountProfile.phone?.trim()), route: '/driver/profile' as Href },
+    { key: 'vehicle', complete: setupProgress.vehicleComplete, route: '/driver/vehicle' as Href },
+    { key: 'documents', complete: setupProgress.documentsComplete, route: '/driver/documents' as Href },
+    { key: 'services', complete: setupProgress.servicesComplete, route: '/driver/services' as Href },
+  ].filter((item) => !item.complete);
   const selectedPoint = points.data?.find((point) => point.id === selectedPointId);
   const services = profile.data?.services.map((item) => t(`driver.services.${item}.name`)).join(' · ');
   const nextDeparture = useMemo(
@@ -256,6 +264,18 @@ export default function DriverHomeRoute() {
       setErrorKey('driver.trips.actionError');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const enablePushNotifications = async () => {
+    setPushBusy(true);
+    try {
+      setPushFeedback(await registerPushToken(true) !== true);
+    } catch (registrationError) {
+      console.error('Impossible d’enregistrer les notifications.', registrationError);
+      setPushFeedback(true);
+    } finally {
+      setPushBusy(false);
     }
   };
 
@@ -386,9 +406,14 @@ export default function DriverHomeRoute() {
           }}
           style={[styles.topHeader, { top: insets.top + spacing.x3 }]}
         >
+          <View style={{ flex: 1, gap: spacing.x2 }}>
+          <DriverServiceChip />
           <Card style={styles.availabilityCard}>
             <View style={styles.availabilityText}>
               <AppText variant="caption" style={{ color: colors.textMuted }}>{t('driver.online.title')}</AppText>
+              <Badge tone={profile.data?.verification_status === 'valide' ? 'success' : profile.data?.verification_status === 'refuse' ? 'error' : 'warning'}>
+                {t(`driver.verification.${profile.data?.verification_status ?? 'non_soumis'}`)}
+              </Badge>
               <AppText variant="label">{verified
                 ? t(isOnline ? 'driver.homeMap.available' : 'driver.homeMap.unavailable')
                 : t('driver.online.locked')}</AppText>
@@ -413,6 +438,7 @@ export default function DriverHomeRoute() {
                   {t('driver.homeMap.verify')}
                 </Button>}
           </Card>
+          </View>
           <NotificationBell />
         </View>
         <View style={[styles.mapControls, { top: mapControlsTop }]}>
@@ -460,9 +486,29 @@ export default function DriverHomeRoute() {
               );
             })}
           </ScrollView>
+          {!verified ? <Card style={{ gap: spacing.x2 }}>
+            <AppText variant="label">{t('driver.online.missingItems')}</AppText>
+            {profile.data?.verification_status === 'en_verification'
+              ? <AppText variant="caption" style={{ color: colors.textMuted }}>{t('driver.online.reviewPending')}</AppText>
+              : profile.data?.verification_status === 'refuse'
+                ? <AppText variant="caption" style={{ color: colors.error }}>{t('driver.verification.reason', { reason: profile.data.rejection_reason ?? '' })}</AppText>
+                : null}
+            {missingVerificationItems.map((item) => (
+              <View key={item.key} style={styles.shortcutHeading}>
+                <AppText style={{ flex: 1 }}>{t(`driver.verification.steps.${item.key}`)}</AppText>
+                <Button compact variant="secondary" onPress={() => router.push(item.route)}>{t('driver.verification.openStep')}</Button>
+              </View>
+            ))}
+            {!missingVerificationItems.length && profile.data?.verification_status !== 'en_verification'
+              ? <Button compact variant="secondary" onPress={() => router.push('/driver/verification' as Href)}>{t('driver.verification.submit')}</Button>
+              : null}
+          </Card> : null}
           {errorKey ? <AppText accessibilityRole="alert" style={{ color: colors.error }}>{t(errorKey)}</AppText> : null}
           {simulatedFeedback ? <AppText accessibilityRole="text" style={{ color: colors.textMuted }}>{t('driver.homeMap.simulated')}</AppText> : null}
-          {pushFeedback ? <AppText variant="caption" style={{ color: colors.textMuted }}>{t('driver.trips.pushPermissionHint')}</AppText> : null}
+          {pushFeedback ? <Card style={{ gap: spacing.x2 }}>
+            <AppText variant="caption" style={{ color: colors.textMuted }}>{t('driver.trips.pushPermissionHint')}</AppText>
+            <Button compact variant="secondary" loading={pushBusy} onPress={() => void enablePushNotifications()}>{t('settings.enablePush')}</Button>
+          </Card> : null}
           {points.offline || config.offline || trips.offline ? <OfflineBanner /> : null}
 
           {profile.isLoading

@@ -67,26 +67,82 @@ export function useDriverVehicle() {
   } });
 }
 
-type DriverVehicleInput = Pick<
-  Database['public']['Tables']['vehicles']['Insert'],
-  'brand' | 'model' | 'color' | 'plate' | 'seats' | 'has_ac' | 'photo_url' | 'vehicle_type'
->;
+export function useDriverServicePreferences() {
+  const { user, fakeSession } = useSession();
+  return useQuery({
+    queryKey: ['driver-service-preferences', user?.id ?? fakeSession?.profile.id],
+    enabled: Boolean(fakeSession || (supabase && user)),
+    queryFn: async ({ signal }) => {
+      // DEV-BYPASS: remove before launch
+      if (fakeSession) return [];
+      if (!supabase || !user) throw new Error('session_required');
+      const { data, error } = await supabase.from('driver_service_preferences')
+        .select('*')
+        .eq('driver_id', user.id)
+        .abortSignal(signal);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
 
-export async function saveDriverVehicle(driverId: string, values: DriverVehicleInput, vehicleId?: string) {
+type DriverVehicleInput = {
+  brand: string;
+  model: string;
+  color: string;
+  plate: string;
+  seats: number;
+  year: number;
+  has_ac: boolean;
+  photo_url: string;
+  vehicle_type: Database['public']['Tables']['vehicles']['Row']['vehicle_type'];
+};
+
+export async function saveDriverVehicle(_driverId: string, values: DriverVehicleInput, _vehicleId?: string) {
   if (!supabase) throw new Error('supabase_configuration');
-  if (vehicleId) {
-    const { data, error } = await supabase.from('vehicles')
-      .update(values)
-      .eq('id', vehicleId)
-      .eq('driver_id', driverId)
-      .select('id')
-      .maybeSingle();
-    if (error) throw error;
-    if (!data) throw new Error('vehicle_not_found');
+  const { data, error } = await supabase.rpc('save_driver_vehicle', {
+    p_brand: values.brand,
+    p_model: values.model,
+    p_color: values.color,
+    p_plate: values.plate,
+    p_seats: values.seats,
+    p_year: values.year,
+    p_has_ac: values.has_ac,
+    p_photo_url: values.photo_url,
+    p_vehicle_type: values.vehicle_type,
+  });
+  if (error) throw error;
+  return data;
+}
+
+export async function changeDriverService(service: 'pro' | 'partage') {
+  // DEV-BYPASS: remove before launch
+  if (isDevBypassActive()) {
+    updateDevDriverProfile({ services: [service] });
     return;
   }
-  const { error } = await supabase.from('vehicles')
-    .insert({ ...values, driver_id: driverId });
+  if (!supabase) throw new Error('supabase_configuration');
+  const { error } = await supabase.rpc('change_driver_service', { p_service: service });
+  if (error) throw error;
+}
+
+export async function saveDriverServicePreferences(input: {
+  service: 'pro' | 'partage';
+  pickupPointIds: string[];
+  days: string[];
+  departureTime: string;
+  seats: number;
+  pricePerSeat: number;
+}) {
+  if (!supabase) throw new Error('supabase_configuration');
+  const { error } = await supabase.rpc('save_driver_service_preferences', {
+    p_service: input.service,
+    p_pickup_point_ids: input.pickupPointIds,
+    p_days: input.days,
+    p_departure_time: input.departureTime,
+    p_seats: input.seats,
+    p_price_per_seat: input.pricePerSeat,
+  });
   if (error) throw error;
 }
 

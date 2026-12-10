@@ -21,6 +21,13 @@ import { useUpdateReloadBlocker } from '@/services/update-reload-guard';
 import { useNetworkState } from 'expo-network';
 // DEV-BYPASS: remove before launch
 import { DevBypassBadge } from '@/dev/auth-bypass';
+const notificationRoutes = ['/passenger/point', '/passenger/destinations', '/driver', '/driver/map', '/driver/verification', '/driver/services', '/driver/history'];
+function isNotificationRoute(route: unknown): route is string {
+  return typeof route === 'string'
+    && (notificationRoutes.includes(route)
+      || /^\/request\/[a-zA-Z0-9-]+$/.test(route)
+      || /^\/payment\/[a-zA-Z0-9-]+$/.test(route));
+}
 if (__DEV__) {
   // This harmless warning originates in @gorhom/bottom-sheet 5.2.14; Reanimated ignores dependency arrays on native.
   LogBox.ignoreLogs([
@@ -38,6 +45,7 @@ function NavigationGate() {
     if (loading || profileLoading || !hydrated || !navigationState?.key) return;
     const group = segments[0];
     if (String(group) === 'legal') return;
+    if (String(group) === 'admin' && profile?.is_admin) return;
     if (String(group) === 'dev') {
       if (__DEV__) return;
       const target = fakeSession
@@ -104,7 +112,7 @@ export default function RootLayout() {
     if (Platform.OS === 'web') return;
     const routeFrom = (data: unknown) => {
       const route = (data as { route?: unknown } | null)?.route;
-      if (typeof route === 'string' && ['/passenger/point','/passenger/destinations','/driver','/driver/map','/driver/verification','/notifications'].includes(route)) router.push(route as Href);
+      if (isNotificationRoute(route)) router.push(route as Href);
     };
     const subscription = Notifications.addNotificationResponseReceivedListener(response => routeFrom(response.notification.request.content.data));
     void Notifications.getLastNotificationResponseAsync().then(response => { if (response) routeFrom(response.notification.request.content.data); });

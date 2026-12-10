@@ -59,6 +59,7 @@ const now = new Date();
 const nowIso = now.toISOString();
 const demoRequestId = 'dev-demo-request';
 const demoTripId = 'dev-demo-trip';
+export const DEMO_COMPLETED_REQUEST_ID = 'dev-demo-completed-request';
 const demoPointId = 'douala-akwa';
 const initialDemoRequest: Request = {
   id: demoRequestId,
@@ -285,6 +286,10 @@ export const DEMO_CONFIG = {
   partage_price_min: 3000,
   partage_price_max: 6000,
   price_per_seat_pro: 5000,
+  min_seats_pro: 1,
+  min_seats_partage: 1,
+  max_vehicle_seats: 100,
+  commission_rate: 0.1,
   whatsapp_number: '+237612345678',
 };
 
@@ -304,6 +309,9 @@ export const DEMO_DRIVER_VEHICLE: Vehicle = {
   color: 'Gris',
   plate: 'SIM-001',
   seats: 4,
+  year: 2018,
+  review_status: 'valide',
+  review_rejection_reason: null,
   has_ac: true,
   photo_url: null,
   vehicle_type: 'berline',
@@ -449,6 +457,130 @@ export function createDemoHistoryItem(): RequestHistoryItem {
     price_per_seat: request.price_per_seat,
     created_at: request.created_at,
   };
+}
+
+export function createDemoCompletedHistoryItem(): RequestHistoryItem {
+  return {
+    ...DEMO_REQUEST_HISTORY[0],
+    id: DEMO_COMPLETED_REQUEST_ID,
+    status: 'terminee',
+    payment_paid: true,
+    created_at: new Date(now.getTime() - 3 * 86400000).toISOString(),
+    depart_at: new Date(now.getTime() - 2 * 86400000).toISOString(),
+  };
+}
+
+export function getDemoHistoryItem(requestId: string): RequestHistoryItem | null {
+  if (requestId === DEMO_COMPLETED_REQUEST_ID) return createDemoCompletedHistoryItem();
+  const current = createDemoHistoryItem();
+  return current.id === requestId ? current : null;
+}
+
+type DemoRating = { stars: number; tags: string[]; comment: string | null; created_at: string };
+const demoRatings = new Map<string, DemoRating>();
+
+export function getDemoRating(requestId: string): DemoRating | null {
+  return demoRatings.get(requestId) ?? null;
+}
+
+export function submitDemoRating(requestId: string, rating: DemoRating): void {
+  demoRatings.set(requestId, rating);
+}
+
+export function getDemoPendingRatingTargets() {
+  return demoRatings.has(DEMO_COMPLETED_REQUEST_ID) ? [] : [{
+    request_id: DEMO_COMPLETED_REQUEST_ID,
+    trip_id: demoTripId,
+    to_user_id: 'dev-driver-verified-driver',
+    display_name: 'Alex Démo',
+  }];
+}
+
+export type DemoDriverReview = {
+  review_id: string;
+  average_rating: number;
+  review_count: number;
+  stars: number;
+  star_count: number;
+  passenger_first_name: string;
+  passenger_last_initial: string;
+  tags: string[];
+  comment: string | null;
+  created_at: string;
+};
+
+const demoReviewRows: DemoDriverReview[] = [
+  [5, 'Mireille', 'N', 'Ponctuel et très courtois.'],
+  [5, 'Jean', 'T', 'Conduite agréable.'],
+  [5, 'Aline', 'M', 'Véhicule propre.'],
+  [5, 'Samuel', 'K', null],
+  [4, 'Nadia', 'B', 'Très bon trajet.'],
+  [5, 'Paul', 'D', null],
+  [5, 'Estelle', 'F', 'À l’heure et très aimable.'],
+  [5, 'David', 'S', null],
+  [5, 'Ruth', 'A', null],
+  [5, 'Marc', 'E', null],
+  [5, 'Léa', 'G', null],
+  [4, 'Fabrice', 'P', null],
+].map(([stars, first, initial, comment], index) => ({
+  review_id: `dev-review-${index + 1}`,
+  average_rating: 4.8,
+  review_count: 12,
+  stars: Number(stars),
+  star_count: index < 10 ? 10 : 2,
+  passenger_first_name: String(first),
+  passenger_last_initial: String(initial),
+  tags: index % 2 ? ['conduite_agreable'] : ['ponctuel', 'courtois'],
+  comment: comment ? String(comment) : null,
+  created_at: new Date(now.getTime() - index * 86400000).toISOString(),
+}));
+
+export function getDemoDriverReviews(): DemoDriverReview[] {
+  const submitted = [...demoRatings.entries()].map(([requestId, rating]) => ({
+    review_id: `dev-review-${requestId}`,
+    average_rating: 4.8,
+    review_count: 12 + demoRatings.size,
+    stars: rating.stars,
+    star_count: demoReviewRows.filter((review) => review.stars === rating.stars).length + 1,
+    passenger_first_name: 'Camille',
+    passenger_last_initial: 'D',
+    tags: rating.tags,
+    comment: rating.comment,
+    created_at: rating.created_at,
+  }));
+  return [...submitted, ...demoReviewRows];
+}
+
+const demoNotificationReadAt = new Map<string, string>();
+
+export function getDemoNotifications(role: ActiveRole) {
+  const rows = role === 'driver'
+    ? [
+      { id: 'dev-notification-request', event: 'nearby_request', title: 'Nouvelle demande', body: 'Une demande de trajet est disponible près de vous.', route: '/driver' },
+      { id: 'dev-notification-review', event: 'new_review', title: 'Nouvel avis reçu', body: 'Un passager vient de publier un avis sur votre profil conducteur.', route: '/driver/history' },
+    ]
+    : [
+      { id: 'dev-notification-accepted', event: 'request_accepted', title: 'Demande acceptée', body: 'Le conducteur a accepté votre demande.', route: '/passenger/point' },
+      { id: 'dev-notification-completed', event: 'trip_completed', title: 'Évaluez votre conducteur', body: 'Votre trajet est terminé. Partagez votre avis sur le conducteur.', route: `/request/${DEMO_COMPLETED_REQUEST_ID}` },
+    ];
+  return rows.map((item) => ({
+    id: item.id,
+    title: item.title,
+    body: item.body,
+    data: { event: item.event, category: item.event === 'nearby_request' || item.event === 'request_accepted' ? 'requests' : 'news', route: item.route },
+    read_at: demoNotificationReadAt.get(item.id) ?? null,
+    created_at: nowIso,
+  }));
+}
+
+export function markDemoNotificationRead(id: string): void {
+  demoNotificationReadAt.set(id, new Date().toISOString());
+}
+
+export function markAllDemoNotificationsRead(role: ActiveRole): void {
+  for (const notification of getDemoNotifications(role)) {
+    if (!notification.read_at) markDemoNotificationRead(notification.id);
+  }
 }
 
 export function getDemoPaymentContext(): PaymentContext {

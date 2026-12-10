@@ -26,7 +26,17 @@ type DriverProfile = {
 };
 type Vehicle = {
   id: string; driver_id: string; brand: string; model: string; color: string; plate: string;
-  seats: number; has_ac: boolean; photo_url: string | null; vehicle_type: 'berline' | 'minibus' | 'pick_up' | 'camion'; created_at: string; updated_at: string;
+  seats: number; year: number | null; has_ac: boolean; photo_url: string | null;
+  review_status: VerificationStatus; review_rejection_reason: string | null;
+  vehicle_type: 'berline' | 'minibus' | 'pick_up' | 'camion'; created_at: string; updated_at: string;
+};
+type DriverServicePreference = {
+  driver_id: string; service: 'pro' | 'partage'; pickup_point_ids: string[]; days: string[];
+  departure_time: string; seats: number; price_per_seat: number | null; updated_at: string;
+};
+type DriverVerificationAudit = {
+  id: string; driver_id: string; reviewer_id: string; decision: 'valide' | 'refuse';
+  reason: string | null; created_at: string;
 };
 type Document = {
   id: string; driver_id: string; doc_type: DocumentType; storage_path: string; status: VerificationStatus;
@@ -79,8 +89,8 @@ type BoardingCode = {
   validated_by: string | null; created_at: string; updated_at: string;
 };
 type Rating = {
-  id: string; trip_id: string; from_user_id: string; to_user_id: string; stars: number;
-  comment: string | null; created_at: string;
+  id: string; request_id: string | null; trip_id: string; from_user_id: string; to_user_id: string; stars: number;
+  tags: string[]; comment: string | null; created_at: string;
 };
 type DriverLocation = {
   id: string; driver_id: string; trip_id: string; location: unknown; created_at: string; updated_at: string;
@@ -93,6 +103,9 @@ type PushToken = {
   id: string; user_id: string; token: string; platform: 'ios' | 'android' | 'web';
   created_at: string; updated_at: string;
 };
+type NotificationPreferences = {
+  user_id: string; requests: boolean; trips: boolean; payments: boolean; news: boolean; updated_at: string;
+};
 type Config = { key: string; value: Json; created_at: string; updated_at: string };
 
 export interface Database {
@@ -101,6 +114,8 @@ export interface Database {
       profiles: Table<Profile>;
       driver_profiles: Table<DriverProfile>;
       vehicles: Table<Vehicle>;
+      driver_service_preferences: Table<DriverServicePreference>;
+      driver_verification_audit: Table<DriverVerificationAudit>;
       documents: Table<Document>;
       pickup_points: Table<PickupPoint>;
       trips: Table<Trip>;
@@ -115,6 +130,7 @@ export interface Database {
       driver_locations: Table<DriverLocation>;
       notifications: Table<Notification>;
       push_tokens: Table<PushToken>;
+      notification_preferences: Table<NotificationPreferences>;
       config: Table<Config>;
     };
     Views: Record<string, never>;
@@ -126,6 +142,25 @@ export interface Database {
       cancel_request: { Args: { p_request_id: string }; Returns: Request };
       get_my_request_history: { Args: { p_limit?: number; p_offset?: number }; Returns: RequestHistoryItem[] };
       submit_verification: { Args: Record<PropertyKey, never>; Returns: DriverProfile };
+      save_driver_vehicle: {
+        Args: {
+          p_brand: string; p_model: string; p_color: string; p_plate: string; p_seats: number;
+          p_year: number; p_has_ac: boolean; p_photo_url: string; p_vehicle_type: Vehicle['vehicle_type'];
+        };
+        Returns: Vehicle;
+      };
+      change_driver_service: { Args: { p_service: 'pro' | 'partage' }; Returns: DriverProfile };
+      save_driver_service_preferences: {
+        Args: {
+          p_service: 'pro' | 'partage'; p_pickup_point_ids: string[]; p_days: string[];
+          p_departure_time: string; p_seats: number; p_price_per_seat: number;
+        };
+        Returns: DriverServicePreference;
+      };
+      review_driver_verification: {
+        Args: { p_driver_id: string; p_decision: 'valide' | 'refuse'; p_reason?: string | null };
+        Returns: DriverProfile;
+      };
       nearest_points: {
         Args: {
           p_lat: number; p_lng: number; p_destination_city: string;
@@ -177,8 +212,12 @@ export interface Database {
       mark_payout_paid: { Args: { p_payout_id: string }; Returns: Payout };
       get_driver_earnings: { Args: { p_period?: string }; Returns: DriverEarnings };
       mark_notification_read: { Args: { p_notification_id: string }; Returns: undefined };
-      get_my_rating_targets: { Args: Record<PropertyKey, never>; Returns: { trip_id: string; to_user_id: string; display_name: string }[] };
-      submit_rating: { Args: { p_trip_id: string; p_to_user: string; p_stars: number; p_comment?: string | null }; Returns: Rating };
+      mark_all_notifications_read: { Args: Record<PropertyKey, never>; Returns: number };
+      get_my_rating_targets: { Args: Record<PropertyKey, never>; Returns: { request_id: string; trip_id: string; to_user_id: string; display_name: string }[] };
+      get_my_rating_for_request: { Args: { p_request_id: string }; Returns: { request_id: string; trip_id: string; to_user_id: string; display_name: string; my_stars: number | null; my_tags: string[]; my_comment: string | null }[] };
+      submit_rating: { Args: { p_request_id: string; p_stars: number; p_tags: string[]; p_comment?: string | null }; Returns: Rating };
+      get_driver_reviews: { Args: Record<PropertyKey, never>; Returns: { review_id: string; average_rating: number; review_count: number; stars: number; star_count: number; passenger_first_name: string; passenger_last_initial: string; tags: string[]; comment: string | null; created_at: string }[] };
+      get_public_trip_ratings: { Args: { p_trip_ids: string[] }; Returns: { trip_id: string; rating_avg: number; rating_count: number }[] };
       set_driver_presence: { Args: { p_latitude: number; p_longitude: number }; Returns: undefined };
       clear_driver_presence: { Args: Record<PropertyKey, never>; Returns: undefined };
     };

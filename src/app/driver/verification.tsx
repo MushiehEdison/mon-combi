@@ -38,7 +38,14 @@ export default function DriverVerificationRoute() {
 
   const status = driver.data.verification_status;
   const profileComplete = Boolean(accountProfile?.full_name.trim() && accountProfile.phone?.trim());
-  const vehicleComplete = Boolean(vehicle.data?.photo_url);
+  const cargoVehicleMismatch = Boolean(vehicle.data && driver.data.services.includes('cargo')
+    && vehicle.data.vehicle_type !== 'pick_up' && vehicle.data.vehicle_type !== 'camion');
+  const vehicleComplete = Boolean(
+    vehicle.data
+      && vehicle.data.photo_url && vehicle.data.review_status !== 'refuse'
+      && vehicle.data.year && vehicle.data.brand.trim() && vehicle.data.model.trim() && vehicle.data.seats > 0
+      && !cargoVehicleMismatch,
+  );
   const documentRows = documents.data ?? [];
   const uploaded = new Set(documentRows.filter((item) => item.status !== 'refuse').map((item) => item.doc_type));
   const documentsComplete = vehicleComplete && REQUIRED_DRIVER_DOCUMENT_TYPES.every((type) => uploaded.has(type));
@@ -65,7 +72,7 @@ export default function DriverVerificationRoute() {
 
   const steps: { key: string; state: StepState; route: Href; title: string; detail?: string }[] = [
     { key: 'profile', state: profileComplete ? 'done' : 'current', route: '/driver/profile', title: t('driver.verification.steps.profile'), detail: profileComplete ? undefined : t('driver.verification.steps.completeProfile') },
-    { key: 'vehicle', state: vehicleComplete ? 'done' : profileComplete ? 'current' : 'blocked', route: '/driver/vehicle', title: t('driver.verification.steps.vehicle'), detail: vehicleComplete ? undefined : t('driver.verification.steps.addVehicle') },
+    { key: 'vehicle', state: vehicleComplete ? 'done' : profileComplete ? 'current' : 'blocked', route: '/driver/vehicle', title: t('driver.verification.steps.vehicle'), detail: vehicleComplete ? undefined : cargoVehicleMismatch ? t('driver.verification.steps.cargoVehicle') : t('driver.verification.steps.addVehicle') },
     { key: 'documents', state: documentsComplete ? 'done' : vehicleComplete ? 'current' : 'blocked', route: '/driver/documents', title: t('driver.verification.steps.documents'), detail: documentsComplete ? undefined : t('driver.verification.steps.sendDocuments') },
     { key: 'review', state: status === 'en_verification' || status === 'valide' ? 'done' : documentsComplete ? 'current' : 'blocked', route: '/driver/documents', title: t('driver.verification.steps.review'), detail: status === 'en_verification' ? t('driver.verification.expectedWaitDuration', DRIVER_VERIFICATION_EXPECTED_WAIT) : undefined },
     { key: 'final', state: status === 'valide' ? 'done' : status === 'refuse' ? 'current' : 'blocked', route: '/driver/documents', title: t(status === 'refuse' ? 'driver.verification.steps.rejected' : 'driver.verification.steps.verified'), detail: status === 'refuse' && driver.data.rejection_reason ? t('driver.verification.reason', { reason: driver.data.rejection_reason }) : undefined },
@@ -111,7 +118,7 @@ export default function DriverVerificationRoute() {
           <AppText style={{ color: colors.blue }}>{t('driver.verification.expectedWait', { wait: t('driver.verification.expectedWaitDuration', DRIVER_VERIFICATION_EXPECTED_WAIT) })}</AppText>
         </Card>
         {submitError ? <ErrorState title={t('driver.verification.submitError')} onRetry={() => void submit()} /> : null}
-        <Button loading={busy} disabled={!canSubmit} onPress={() => void submit()}>{t('driver.verification.submit')}</Button>
+        <Button loading={busy} disabled={!canSubmit || busy} onPress={() => void submit()}>{t('driver.verification.submit')}</Button>
         <Button variant="ghost" onPress={() => router.replace('/driver')}>{t('common.retour')}</Button>
       </ScrollView>
     </Screen>

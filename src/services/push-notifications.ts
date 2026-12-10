@@ -23,7 +23,7 @@ if (Platform.OS !== 'web') {
   });
 }
 
-export async function registerPushToken(): Promise<boolean | null> {
+export async function registerPushToken(requestPermission = false): Promise<boolean | null> {
   // DEV-BYPASS: remove before launch
   if (isDevBypassActive()) return null;
   if (Platform.OS === 'web' || !Device.isDevice || !supabase) return null;
@@ -36,7 +36,7 @@ export async function registerPushToken(): Promise<boolean | null> {
     });
   }
   let permission = await Notifications.getPermissionsAsync();
-  if (!permission.granted) permission = await Notifications.requestPermissionsAsync();
+  if (!permission.granted && requestPermission) permission = await Notifications.requestPermissionsAsync();
   if (!permission.granted) return false;
   const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
   if (!projectId) throw new Error('eas_project_id_missing');

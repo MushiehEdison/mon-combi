@@ -502,8 +502,12 @@
       "current": "Langue actuelle",
       "followsDevice": "Suit automatiquement la langue de votre appareil."
     },
-    "notificationsDescription": "Choisissez les catégories d’alertes que vous souhaitez retrouver sur cet appareil.",
-    "notificationsLocalOnly": "Ce réglage est conservé sur cet appareil. Il ne modifie pas encore les notifications envoyées ni les autorisations du téléphone.",
+    "notificationsDescription": "Choisissez les catégories de notifications push que vous souhaitez recevoir. Les notifications dans l’application restent visibles dans le centre.",
+    "notificationsLocalOnly": "Les préférences de notification sont enregistrées sur votre compte.",
+    "pushPermissionExplanation": "Autorisez les notifications push pour recevoir les informations importantes sur vos trajets et réservations lorsque Mon Combi est fermé.",
+    "enablePush": "Activer les notifications push",
+    "pushEnabled": "Les notifications push sont activées",
+    "pushError": "Impossible d’activer les notifications push. Vérifiez les réglages de votre téléphone puis réessayez.",
     "help": {
       "title": "Aide et contact",
       "heading": "Besoin d’aide ?",
@@ -542,8 +546,8 @@
       "news": "Informations du service",
       "newsDescription": "Annonces et informations générales de Mon Combi."
     },
-    "notificationsLoadError": "Impossible de lire ces préférences locales. Vérifiez le stockage de cet appareil.",
-    "notificationsSaveError": "Impossible d’enregistrer ces préférences sur cet appareil.",
+    "notificationsLoadError": "Impossible de charger vos préférences de notification. Vérifiez votre connexion puis réessayez.",
+    "notificationsSaveError": "Impossible d’enregistrer vos préférences de notification. Vérifiez votre connexion puis réessayez.",
     "about": {
       "version": "Version {{version}}",
       "description": "Mon Combi facilite la mise en relation entre passagers et conducteurs pour les trajets interurbains.",
@@ -558,7 +562,7 @@
     "error": "Les informations du compte conducteur sont indisponibles. Réessayez.",
     "services": {
       "title": "Choisissez votre service",
-      "subtitle": "Sélectionnez un ou plusieurs services. Votre choix ne déverrouille aucun service avant la vérification du compte.",
+      "subtitle": "Choisissez un service actif. Il restera indisponible jusqu’à la vérification de votre compte conducteur.",
       "verificationNote": "Tous les services restent verrouillés jusqu’à la validation de votre compte conducteur.",
       "saveError": "Impossible d’enregistrer vos services. Vérifiez votre connexion puis réessayez.",
       "pro": {
@@ -581,6 +585,18 @@
       "lockedUntilVerified": "Vous pouvez préparer vos services, mais ils resteront indisponibles jusqu’à la vérification de votre compte.",
       "selected": "Choisi",
       "notSelected": "Non choisi",
+      "choose": "Choisir ce service",
+      "currentService": "Service actuel",
+      "indicatorAccessibility": "{{service}}, {{status}}. Ouvrir Mes services.",
+      "comparison": "Comparaison des services",
+      "proRule": "Combi Pro : {{price}} par place, minimum {{seats}} places. Commission : {{commission}} %.",
+      "partageRule": "Combi Partage : {{min}} à {{max}} par place, minimum {{seats}} places. Commission : {{commission}} %.",
+      "vehicleSeatCapacity": "Capacité du véhicule : {{count}} places.",
+      "vehicleRequired": "Ajoutez d’abord un véhicule pour configurer un service.",
+      "openVehicle": "Ajouter un véhicule",
+      "confirmTitle": "Confirmer le changement de service",
+      "confirmBody": "Votre service actif sera {{service}}. Les trajets déjà publiés ne seront pas modifiés.",
+      "confirmAction": "Confirmer et enregistrer",
       "routeLabel": "Trajet proposé",
       "route": "Douala ↔ Yaoundé",
       "pickupPoints": "Points de départ proposés",
@@ -613,6 +629,7 @@
         "price_min": "Le prix est inférieur au minimum autorisé.",
         "price_max": "Le prix dépasse le maximum autorisé.",
         "seats_invalid": "Saisissez au moins une place disponible.",
+        "seats_min": "Le nombre de places est inférieur au minimum requis pour ce service.",
         "seats_vehicle": "Le nombre de places ne peut pas dépasser celui du véhicule."
       }
     },
@@ -640,7 +657,9 @@
       "description": "Activez votre disponibilité pour recevoir les prochaines demandes.",
       "toggle": "Modifier ma disponibilité",
       "locked": "Disponibilité verrouillée",
-      "lockReason": "La vérification du compte doit être validée avant de passer en ligne."
+      "lockReason": "La vérification du compte doit être validée avant de passer en ligne.",
+      "missingItems": "Pour activer votre compte, complétez les éléments suivants :",
+      "reviewPending": "Votre dossier est en attente d’examen. Vous ne pouvez pas encore passer en ligne ni publier de trajet."
     },
     "homeMap": {
       "noService": "Aucun service sélectionné",
@@ -713,9 +732,9 @@
       "plate": "Plaque d’immatriculation",
       "year": "Année du véhicule",
       "yearUnavailable": "Non renseignée",
-      "yearLocalOnly": "Cette information est enregistrée sur cet appareil et n’est pas encore synchronisée.",
+      "yearLocalOnly": "L’année du véhicule est enregistrée dans votre profil.",
       "type": "Type de véhicule",
-      "seats": "Nombre de places (1 à 100)",
+      "seats": "Nombre de places (1 à {{max}})",
       "airConditioning": "Climatisation",
       "photo": "Photo du véhicule",
       "photoEmpty": "Ajoutez une photo nette du véhicule.",
@@ -732,7 +751,7 @@
       "errors": {
         "required": "Ce champ est requis.",
         "too_long": "Cette valeur est trop longue.",
-        "seats": "Saisissez un nombre entier de places entre 1 et 100.",
+        "seats": "Saisissez un nombre entier de places entre 1 et {{max}}.",
         "year": "Saisissez une année valide à partir de 1950.",
         "photo_required": "Ajoutez une photo du véhicule.",
         "validation": "Renseignez tous les champs et choisissez une photo du véhicule.",
@@ -742,7 +761,7 @@
         "upload_type_error": "Format refusé. Utilisez un fichier JPEG ou PNG.",
         "upload_size_error": "Le fichier dépasse la limite de 5 Mo.",
         "upload_network_error": "Envoi impossible. Vérifiez votre connexion puis réessayez.",
-        "year_storage_error": "Le véhicule est enregistré, mais l’année n’a pas pu être sauvegardée sur cet appareil."
+        "year_storage_error": "Impossible d’enregistrer l’année du véhicule."
       }
     },
     "documents": {
@@ -779,8 +798,8 @@
       "missingCount_other": "{{count}} justificatifs à ajouter ou à remplacer.",
       "openVerification": "Consulter le suivi de vérification",
       "missingDocuments": "Ajoutez les documents requis, y compris une photo du véhicule, avant l’envoi du dossier.",
-      "additionalRequirements": "Le processus de vérification actuel demande aussi une visite technique et une photo du conducteur.",
-      "vehiclePhotoStatusNote": "Le statut de cette photo suit celui du dossier global ; un refus de dossier ne désigne pas nécessairement cette image.",
+      "additionalRequirements": "Documents requis : pièce d’identité, permis, carte grise, assurance et photo du véhicule.",
+      "vehiclePhotoStatusNote": "Le statut et le motif affichés concernent cette photo du véhicule.",
       "simulatedUpload": "Fichier de démonstration conservé en mémoire (simulé).",
       "addVehiclePhoto": "Ajouter la photo depuis Véhicule",
       "replaceVehiclePhoto": "Remplacer la photo depuis Véhicule",
@@ -827,6 +846,7 @@
         "completeProfile": "Ajoutez votre nom et votre numéro de téléphone dans votre profil.",
         "vehicle": "Véhicule ajouté",
         "addVehicle": "Ajoutez les informations et la photo de votre véhicule.",
+        "cargoVehicle": "Pour le service Cargo, choisissez un pick-up ou un camion.",
         "documents": "Documents envoyés",
         "sendDocuments": "Ajoutez les justificatifs requis et envoyez le dossier.",
         "review": "Examen du dossier",
@@ -929,10 +949,13 @@
         "week": "Semaine",
         "month": "Mois"
       },
+      "historyTabs": {
+        "trips": "Trajets",
+        "reviews": "Avis"
+      },
       "noHistory": "Aucun trajet dans cette période.",
       "detail": "Détails du départ",
       "earningsLater": "Consultez l’onglet Paiements pour le détail de vos revenus.",
-      "ratingsLater": "Les évaluations seront disponibles après leur mise en place.",
       "locationPrivacy": "Pour aider les passagers ayant payé à vous retrouver, votre position est partagée toutes les 7 secondes à partir de « Je suis arrivé » et jusqu’à la fin ou l’annulation du trajet. Seuls ces passagers peuvent la voir. Elle est supprimée après 24 heures. Sur Android, une notification reste visible pendant le suivi en arrière-plan.",
       "locationPermission": "Autorisez la position pour partager votre trajet avec les passagers.",
       "pushPermissionHint": "Autorisez les notifications dans les réglages de votre téléphone pour recevoir les nouvelles demandes et les mises à jour de vos trajets.",
@@ -974,19 +997,59 @@
     "open": "Ouvrir les notifications",
     "empty": "Aucune notification pour le moment.",
     "error": "Impossible de charger les notifications. Réessayez.",
-    "markReadError": "Impossible de mettre à jour cette notification. Vérifiez votre connexion et réessayez."
+    "markReadError": "Impossible de mettre à jour cette notification. Vérifiez votre connexion et réessayez.",
+    "markAllRead": "Tout marquer comme lu",
+    "events": {
+      "request_accepted": { "title": "Demande acceptée", "body": "Le conducteur a accepté votre demande de réservation." },
+      "request_declined": { "title": "Demande refusée", "body": "Le conducteur ne peut pas accepter votre demande de réservation." },
+      "request_cancelled": { "title": "Demande annulée", "body": "Un passager a annulé sa demande de réservation." },
+      "nearby_request": { "title": "Nouvelle demande à proximité", "body": "Une demande de trajet est disponible près de vous." },
+      "payment_reminder": { "title": "Paiement en attente", "body": "Il vous reste quelques minutes pour confirmer le paiement de votre trajet." },
+      "payment_expired": { "title": "Paiement expiré", "body": "Le délai de paiement de 15 minutes est dépassé. Vous pouvez réessayer." },
+      "payment_confirmed": { "title": "Paiement confirmé", "body": "Votre paiement est confirmé." },
+      "passenger_payment_confirmed": { "title": "Paiement du passager confirmé", "body": "Le paiement d’un passager pour votre trajet est confirmé." },
+      "boarding_code_ready": { "title": "Code d’embarquement disponible", "body": "Votre code d’embarquement est disponible dans le détail de votre réservation." },
+      "trip_started": { "title": "Trajet démarré", "body": "Votre conducteur a démarré le trajet." },
+      "trip_departure_reminder": { "title": "Départ dans 30 minutes", "body": "Votre départ confirmé approche. Préparez votre véhicule et votre point de rendez-vous." },
+      "trip_completed": { "title": "Évaluez votre conducteur", "body": "Votre trajet est terminé. Partagez votre avis sur le conducteur." },
+      "trip_cancelled_minimum": { "title": "Départ annulé", "body": "Le nombre minimum de places n’a pas été atteint. Le départ est annulé." },
+      "trip_cancelled": { "title": "Départ annulé", "body": "Le conducteur a annulé ce départ." },
+      "driver_arrived": { "title": "Conducteur arrivé", "body": "Votre conducteur est arrivé au point de rendez-vous." },
+      "verification_valide": { "title": "Compte conducteur vérifié", "body": "Votre compte conducteur a été vérifié." },
+      "verification_refuse": { "title": "Vérification à corriger", "body": "Votre dossier conducteur doit être mis à jour : {{reason}}" },
+      "service_change_decision": { "title": "Service mis à jour", "body": "La modification de vos services a été prise en compte." },
+      "new_review": { "title": "Nouvel avis reçu", "body": "Un passager vient de publier un avis sur votre profil conducteur." }
+    }
   },
   "ratings": {
     "title": "Évaluer {{name}}",
+    "rateDriver": "Noter votre conducteur",
     "myRating": "Ma note moyenne",
     "starLabel_one": "{{count}} étoile",
     "starLabel_other": "{{count}} étoiles",
     "comment": "Commentaire (facultatif)",
+    "commentPlaceholder": "Racontez-nous votre trajet",
     "send": "Envoyer mon évaluation",
     "later": "Plus tard",
+    "thankYou": "Merci pour votre avis !",
+    "savedRating": "Votre note : {{count}} sur 5",
     "error": "Impossible d’envoyer cette évaluation. Réessayez.",
-    "loadError": "Impossible de charger les évaluations en attente.",
-    "laterError": "Impossible de différer cette demande. Réessayez."
+    "loadError": "Impossible de charger le formulaire d’évaluation. Réessayez.",
+    "laterError": "Impossible de différer cette demande. Réessayez.",
+    "tags": {
+      "ponctuel": "Ponctuel",
+      "conduite_agreable": "Conduite agréable",
+      "vehicule_propre": "Véhicule propre",
+      "courtois": "Courtois"
+    }
+  },
+  "reviews": {
+    "summary": "Vos avis",
+    "count_one": "{{count}} avis",
+    "count_other": "{{count}} avis",
+    "empty": "Aucun avis pour le moment",
+    "emptyBody": "Les avis des passagers apparaîtront ici après les trajets terminés.",
+    "loadError": "Impossible de charger vos avis. Réessayez."
   },
   "routing": {
     "summary": "Itinéraire",
@@ -1020,5 +1083,26 @@
     "download": "Télécharger la nouvelle version",
     "maintenance": "Information importante",
     "maintenanceDismiss": "Fermer"
+  },
+  "admin": {
+    "verification": {
+      "title": "Vérifications",
+      "open": "Examiner les dossiers conducteurs",
+      "pendingDescription": "Consulter et traiter les demandes de vérification en attente.",
+      "loading": "Chargement des dossiers en attente…",
+      "notAllowed": "Cette page est réservée à l’administration.",
+      "empty": "Aucun dossier en attente.",
+      "driver": "Conducteur",
+      "vehicle": "Véhicule",
+      "year": "Année",
+      "documents": "Documents",
+      "openDocument": "Ouvrir le document",
+      "approve": "Approuver le dossier",
+      "reject": "Refuser le dossier",
+      "reason": "Motif du refus (obligatoire)",
+      "reasonRequired": "Saisissez un motif avant de refuser.",
+      "reviewError": "Impossible d’enregistrer cette décision. Réessayez.",
+      "reviewed": "Décision enregistrée."
+    }
   }
 }
