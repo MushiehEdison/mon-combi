@@ -28,7 +28,6 @@ const SHARED_ROUTES = new Set([
   'settings',
 ]);
 
-const DRIVER_SETUP_ROUTES = new Set(['services', 'vehicle', 'documents', 'verification']);
 const INTRO_ROUTES = new Set(['role', '(intro)', 'splash', 'intro-1', 'intro-2']);
 
 export function getNavigationTarget({
@@ -44,7 +43,7 @@ export function getNavigationTarget({
 }: NavigationDecisionInput): string | null {
   if (!profileLoaded || !roleHydrated) return null;
 
-  const [group, screen] = currentSegments;
+  const [group] = currentSegments;
   if (group === 'legal' || SHARED_ROUTES.has(group ?? '')) return null;
 
   if (!authenticated) {
@@ -74,11 +73,6 @@ export function getNavigationTarget({
   }
 
   if (role === 'driver' && !driverProfileLoaded) return null;
-
-  if (role === 'driver' && driverProfile?.services.length === 0) {
-    const onDriverSetupRoute = group === 'driver' && DRIVER_SETUP_ROUTES.has(screen ?? '');
-    if (!onDriverSetupRoute) return '/driver/services';
-  }
 
   const target = group === role ? null : `/${role}`;
   return target === currentSegmentsToPath(currentSegments) ? null : target;

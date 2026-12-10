@@ -41,17 +41,16 @@ describe('getNavigationTarget', () => {
     expect(getNavigationTarget({ ...driver, currentSegments: ['driver'] })).toBeNull();
   });
 
-  it('sends drivers without services to setup once and preserves setup routes', () => {
+  it('routes drivers without services home and leaves driver routes alone', () => {
     const driver = {
       ...base,
       activeRole: 'driver' as const,
       profile: { is_driver: true, is_passenger: false },
       driverProfile: { services: [] },
     };
-    expect(getNavigationTarget(driver)).toBe('/driver/services');
-    for (const screen of ['services', 'vehicle', 'documents', 'verification']) {
-      expect(getNavigationTarget({ ...driver, currentSegments: ['driver', screen] })).toBeNull();
-    }
+    expect(getNavigationTarget(driver)).toBe('/driver');
+    expect(getNavigationTarget({ ...driver, currentSegments: ['driver'] })).toBeNull();
+    expect(getNavigationTarget({ ...driver, currentSegments: ['driver', 'services'] })).toBeNull();
   });
 
   it('does not assume an empty service list when the driver profile is missing', () => {
