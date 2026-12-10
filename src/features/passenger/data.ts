@@ -20,11 +20,47 @@ export type NearestResult = NearestRow & {
   rating_count?: number;
 };
 
-function coordinateFromLocation(location: unknown): MapCoordinate | null {
+export function coordinateFromLocation(location: unknown): MapCoordinate | null {
+  if (typeof location === 'string') {
+    const hex = location.startsWith('\\x') ? location.slice(2) : location;
+    if (hex.length < 42 || hex.length > 82 || hex.length % 2 !== 0 || !/^[0-9a-f]+$/i.test(hex)) return null;
+
+    const bytes = new Uint8Array(hex.length / 2);
+    for (let index = 0; index < bytes.length; index += 1) {
+      bytes[index] = Number.parseInt(hex.slice(index * 2, index * 2 + 2), 16);
+    }
+    if (bytes[0] !== 0 && bytes[0] !== 1) return null;
+
+    const view = new DataView(bytes.buffer);
+    const littleEndian = bytes[0] === 1;
+    const type = view.getUint32(1, littleEndian);
+    const hasZ = (type & 0x80000000) !== 0;
+    const hasM = (type & 0x40000000) !== 0;
+    const hasSrid = (type & 0x20000000) !== 0;
+    if ((type & 0x0fffffff) !== 1) return null;
+
+    let offset = 5;
+    if (hasSrid) {
+      if (view.getUint32(offset, littleEndian) !== 4326) return null;
+      offset += 4;
+    }
+    const dimensions = 2 + Number(hasZ) + Number(hasM);
+    if (bytes.length !== offset + dimensions * 8) return null;
+    return coordinateFromNumbers(view.getFloat64(offset, littleEndian), view.getFloat64(offset + 8, littleEndian));
+  }
+
   if (typeof location !== 'object' || location === null || !('coordinates' in location)) return null;
   const coordinates = (location as { coordinates?: unknown }).coordinates;
-  if (!Array.isArray(coordinates) || coordinates.length < 2 || typeof coordinates[0] !== 'number' || typeof coordinates[1] !== 'number') return null;
-  return { longitude: coordinates[0], latitude: coordinates[1] };
+  if (!Array.isArray(coordinates) || coordinates.length < 2) return null;
+  return coordinateFromNumbers(coordinates[0], coordinates[1]);
+}
+
+function coordinateFromNumbers(longitude: unknown, latitude: unknown): MapCoordinate | null {
+  if (
+    typeof longitude !== 'number' || !Number.isFinite(longitude) || Math.abs(longitude) > 180
+    || typeof latitude !== 'number' || !Number.isFinite(latitude) || Math.abs(latitude) > 90
+  ) return null;
+  return { longitude, latitude };
 }
 
 export function useConfig() {
@@ -59,7 +95,16 @@ export function usePickupPoints() {
     const result = await fetchWithOfflineCache('pickup-points', async () => {
       const { data, error } = await database.from('pickup_points').select('*').eq('active', true).abortSignal(signal);
       if (error) throw error;
-      return (data ?? []).flatMap((row): PickupPoint[] => { const coordinate = coordinateFromLocation(row.location); return coordinate ? [{ ...row, coordinate }] : []; });
+      const points: PickupPoint[] = [];
+      for (const row of data ?? []) {
+        const coordinate = coordinateFromLocation(row.location);
+        if (!coordinate) {
+          console.warn('Skipping pickup point with unreadable location', { pickupPointId: row.id, location: row.location });
+          continue;
+        }
+        points.push({ ...row, coordinate });
+      }
+      return points;
     });
     setOffline(result.offline);
     return result.value;
